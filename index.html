@@ -208,7 +208,7 @@
   <form class="foot" id="manualF" novalidate>
     <input id="manual" inputmode="numeric" placeholder="ou tape le code" aria-label="Code-barres">
     <button class="ghost">OK</button>
-    <button type="button" class="ghost" id="stop">Fermer</button>
+    <button type="button" class="ghost" id="stop" autofocus>Fermer</button>
   </form>
 </dialog>
 
@@ -466,41 +466,84 @@ addEventListener('scroll', () => {
 }, { passive: true });
 
 // --- Code-barres -> Open Food Facts (nom, format) + Open Prices (dernier prix connu)
+// Une base lente ne bloque pas les autres : 6 s maximum chacune.
+const getJSON = url => fetch(url, AbortSignal.timeout ? { signal: AbortSignal.timeout(6000) } : {}).then(r => r.json());
+// "frezzh peppermint" -> "Frezzh Peppermint" (seulement si tout est en minuscules ou en majuscules).
+const tidy = s => {
+  s = (s || '').replace(/\s+/g, ' ').trim();
+  return s && (s === s.toLowerCase() || s === s.toUpperCase()) ? s.toLowerCase().replace(/(^|[\s\-'’(])(\p{L})/gu, (m, a, b) => a + b.toUpperCase()) : s;
+};
+console.assert(tidy('frezzh peppermint') === 'Frezzh Peppermint' && tidy('Nutella') === 'Nutella' && tidy('CHEWING-GUM MENTHE') === 'Chewing-Gum Menthe', 'tidy');
+// Nom précis : nom + marque + description courte ("Pâte à tartiner…", "Chewing-gums") si la base la connaît.
+function productName(prod) {
+  const nm = tidy(prod.product_name_fr || prod.product_name || prod.product_name_en || '');
+  const desc = tidy(prod.generic_name_fr || (prod.categories_lc === 'fr' ? (prod.categories || '').split(',').pop() : ''));
+  const brand = tidy((prod.brands || '').split(',')[0]);
+  if (!nm) return desc && desc.length <= 50 ? desc + (brand ? ` – ${brand}` : '') : '';
+  let out = nm;
+  if (brand && !key(out).includes(key(brand))) out += ` – ${brand}`;
+  if (desc && desc.length <= 32 && !key(out).includes(key(desc))) out += ` · ${desc}`;
+  return out;
+}
+console.assert(productName({ product_name_fr: 'frezzh peppermint' }) === 'Frezzh Peppermint', 'productName');
+console.assert(productName({ product_name: 'Nutella', brands: 'Ferrero,Nutella', generic_name_fr: 'Pâte à tartiner aux noisettes et au cacao' }) === 'Nutella – Ferrero', 'desc trop longue');
+console.assert(productName({ product_name: 'Hollywood', brands: 'Hollywood', categories: 'Confiseries, Chewing-gums', categories_lc: 'fr' }) === 'Hollywood · Chewing-gums', 'catégorie');
+
+// Retourne 'mine' (ton nom retenu), 'db' (nom d'une base) ou false. Le prix indicatif arrive ensuite, sans bloquer.
 async function lookup(code) {
   const run = ++lookupId;
   scannedCode = code;
   const mine = prices['#' + code];
   if (mine) {
     $('name').value = mine.name; setNum($('price'), mine.price); if (mine.unit) $('unit').value = mine.unit; syncUnit(); setSize(mine.size);
-    $('hint').textContent = `Déjà acheté : dernier prix payé ${eur(mine.price)}`; $('qty').focus(); return;
+    $('hint').textContent = `Déjà acheté : dernier prix payé ${eur(mine.price)}`; $('qty').focus(); return 'mine';
   }
   $('hint').textContent = `Code ${code} : recherche…`;
-  const [p, pr] = await Promise.allSettled([
-    fetch(`https://world.openfoodfacts.org/api/v2/product/${code}.json?fields=product_name,brands,quantity`).then(r => r.json()),
-    fetch(`https://prices.openfoodfacts.org/api/v1/prices?product_code=${code}&order_by=-date&size=1`).then(r => r.json()),
-  ]);
-  if (run !== lookupId) return; // l'article a été ajouté ou un autre scan a suivi : on n'écrase rien
-  const prod = p.value?.product, last = pr.value?.items?.[0];
-  $('name').value = prod?.product_name ? [prod.product_name, prod.brands?.split(',')[0]].filter(Boolean).join(' – ') : $('name').value || `Article ${code}`;
+  // Alimentaire, hygiène/beauté, autres produits, animaux : quatre bases sœurs, interrogées en même temps.
+  const F = 'product_name,product_name_fr,product_name_en,generic_name_fr,brands,quantity,categories,categories_lc';
+  const dbs = ['world.openfoodfacts.org', 'world.openbeautyfacts.org', 'world.openproductsfacts.org', 'world.openpetfoodfacts.org']
+    .map(h => getJSON(`https://${h}/api/v2/product/${code}.json?fields=${F}`));
+  // La base des prix peut mettre ~10 s : le nom s'affiche d'abord, le prix indicatif suit s'il arrive.
+  const priceP = getJSON(`https://prices.openfoodfacts.org/api/v1/prices?product_code=${code}&order_by=-date&size=1`).catch(() => null);
+  const ps = await Promise.allSettled(dbs);
+  if (run !== lookupId) return false; // l'article a été ajouté ou un autre scan a suivi : on n'écrase rien
+  const prods = ps.map(p => p.value?.status === 1 ? p.value.product : null).filter(Boolean);
+  const named = prods.map(productName), i = named.findIndex(Boolean), nm = named[i] || '', prod = prods[i] || prods[0];
+  $('name').value = nm || $('name').value || `Article ${code}`;
   if (prod?.quantity) { $('unit').value = 'u'; syncUnit(); setSize(prod.quantity); }
-  if (last?.currency === 'EUR') setNum($('price'), last.price);
-  $('hint').textContent = last?.currency === 'EUR'
-    ? `Prix indicatif (relevé le ${new Date(last.date).toLocaleDateString('fr-FR')}) — vérifie l'étiquette en rayon.`
-    : prod ? 'Produit trouvé, entre le prix affiché en rayon.' : p.status === 'rejected' ? 'Pas de réseau : entre le nom et le prix.' : 'Produit inconnu, complète le nom et le prix.';
-  $(last ? 'qty' : 'price').focus();
+  $('hint').textContent = nm ? 'Produit trouvé, entre le prix affiché en rayon (ou 📸 l\'étiquette).'
+    : ps.every(p => p.status === 'rejected') ? 'Pas de réseau : entre le nom et le prix.' : 'Produit inconnu des bases : 📸 l\'étiquette ou donne-lui un nom, il sera retenu.';
+  if (nm) $('price').focus(); else { $('name').select(); $('name').focus(); }
+  priceP.then(j => {
+    const last = j?.items?.[0];
+    if (run !== lookupId || last?.currency !== 'EUR' || $('price').value) return; // ne remplace pas un prix déjà tapé
+    setNum($('price'), last.price);
+    $('hint').textContent = `Prix indicatif (relevé le ${new Date(last.date).toLocaleDateString('fr-FR')}) — vérifie l'étiquette en rayon.`;
+  });
+  return nm ? 'db' : false;
 }
 
-// Détecteur : natif s'il lit vraiment les EAN (certains Android n'en lisent aucun), sinon ZXing (iPhone, PC).
-let detP;
+// Détecteur : natif s'il annonce les EAN, sinon ZXing (iPhone, PC). Si le natif ne trouve rien, on bascule sur ZXing.
+const FORMATS = ['ean_13', 'ean_8', 'upc_a', 'upc_e'];
+let zxP, detP;
+const getZX = () => zxP ??= import('https://cdn.jsdelivr.net/npm/barcode-detector@2/+esm')
+  .then(m => Object.assign(new m.BarcodeDetector({ formats: FORMATS }), { engine: 'ZXing' }))
+  .catch(err => { zxP = null; throw err; });
 const getDet = () => detP ??= (async () => {
-  const F = ['ean_13', 'ean_8', 'upc_a', 'upc_e'];
   if ('BarcodeDetector' in window) {
     const ok = await BarcodeDetector.getSupportedFormats().catch(() => []);
-    if (ok.includes('ean_13')) return new BarcodeDetector({ formats: F.filter(f => ok.includes(f)) });
+    if (ok.includes('ean_13')) return Object.assign(new BarcodeDetector({ formats: FORMATS.filter(f => ok.includes(f)) }), { engine: 'natif' });
   }
-  const { BarcodeDetector: Z } = await import('https://cdn.jsdelivr.net/npm/barcode-detector@2/+esm');
-  return new Z({ formats: F });
+  return getZX();
 })().catch(err => { detP = null; throw err; });
+// Une image fixe (photo) : on essaie le lecteur principal, puis ZXing s'il était natif.
+async function detectOnce(src) {
+  const d = await getDet().catch(() => null);
+  const [r] = d ? await d.detect(src).catch(() => []) : [];
+  if (r || d?.engine === 'ZXing') return r || null;
+  const [z] = await getZX().then(z => z.detect(src)).catch(() => []);
+  return z || null;
+}
 
 let stream = null, scanId = 0;
 function stopScan() {
@@ -530,20 +573,39 @@ $('scanBtn').onclick = async () => {
       : err.name === 'NotFoundError' ? 'Aucune caméra trouvée : tape le code.' : `Caméra indisponible (${err.name || err}) : tape le code.`;
     return;
   }
-  const det = await detTry;
+  let det = await detTry;
   if (!alive()) return;
   if (!det) { $('scanMsg').textContent = 'Lecteur indisponible (pas de réseau ?) : tape le code.'; return; }
-  // Une image à la fois, réduite à 1280 px : rapide, et pas de file d'attente qui gèle le téléphone.
+  // Une image à la fois (pas de file d'attente qui gèle le téléphone), en alternant :
+  // la bande du cadre blanc agrandie (code plus gros, plus facile) et l'image entière réduite.
   const v = $('video'), c = document.createElement('canvas'), x = c.getContext('2d', { willReadFrequently: true });
+  const t0 = Date.now(); let frame = 0, hinted = false;
   while (alive()) {
     if (v.readyState >= 2 && v.videoWidth) {
-      const k = Math.min(1, 1280 / v.videoWidth);
-      c.width = v.videoWidth * k; c.height = v.videoHeight * k;
-      x.drawImage(v, 0, 0, c.width, c.height);
-      const [r] = await det.detect(c).catch(() => []);
+      const vw = v.videoWidth, vh = v.videoHeight;
+      if (frame++ % 2 === 0) {
+        // Ce que montre la vidéo à l'écran (object-fit: cover), puis la bande 30 %–70 % de la hauteur.
+        const cw = v.clientWidth || vw, ch = v.clientHeight || vh, s = Math.max(cw / vw, ch / vh);
+        const ox = (vw * s - cw) / 2, oy = (vh * s - ch) / 2;
+        const sx = (cw * 0.04 + ox) / s, sy = (ch * 0.3 + oy) / s, sw = cw * 0.92 / s, sh = ch * 0.4 / s;
+        const k = Math.min(2, 1000 / sw);
+        c.width = sw * k; c.height = sh * k;
+        x.drawImage(v, sx, sy, sw, sh, 0, 0, c.width, c.height);
+      } else {
+        const k = Math.min(1, 1280 / Math.max(vw, vh));
+        c.width = vw * k; c.height = vh * k;
+        x.drawImage(v, 0, 0, c.width, c.height);
+      }
+      let r = null, err = null;
+      try { [r] = await det.detect(c); } catch (e) { err = e; }
       if (r && alive()) { stopScan(); navigator.vibrate?.(80); return lookup(r.rawValue); }
+      const t = Date.now() - t0;
+      if (det.engine === 'natif' && (err || t > 3000)) det = await getZX().catch(() => det); // natif muet : ZXing
+      if (!alive()) return;
+      if (err && det.engine === 'ZXing') $('scanMsg').textContent = `Erreur du lecteur : ${err.message || err}. Tape le code.`;
+      else if (!hinted && t > 7000) { hinted = true; $('scanMsg').textContent = `Toujours rien ? Recule un peu, évite les reflets, garde le code bien droit. (lecteur ${det.engine})`; }
     }
-    await new Promise(r => setTimeout(r, 120));
+    await new Promise(r => setTimeout(r, 100));
   }
 };
 
@@ -563,16 +625,31 @@ function bestPrice(lines) {
   return best?.v;
 }
 console.assert(bestPrice([{ text: '3,98 €/kg', bbox: { y0: 0, y1: 10 } }, { text: '1€99', bbox: { y0: 0, y1: 60 } }, { text: 'Lot 4,50', bbox: { y0: 0, y1: 20 } }]) === 1.99, 'bestPrice');
+// Nom lu sur l'étiquette : la plus grande ligne de texte qui ressemble à des mots (pas un prix, pas un code).
+const NOISE = /€|\d[,.]\d|\/\s?(kg|l)\b|le\s?kg|prix|tva|promo|^\W*$/i;
+function bestName(lines) {
+  let best = null;
+  for (const l of lines) {
+    const t = l.text.replace(/[|_~*«»"“”]/g, ' ').replace(/\s+/g, ' ').trim(), letters = (t.match(/\p{L}/gu) || []).length;
+    if (letters < 5 || letters / t.length < 0.6 || NOISE.test(t) || t.length > 60) continue;
+    const h = l.bbox.y1 - l.bbox.y0;
+    if (!best || h > best.h * 1.15 || (h > best.h * 0.85 && letters > best.letters)) best = { t, h, letters };
+  }
+  return best ? tidy(best.t) : '';
+}
+console.assert(bestName([{ text: 'CHEWING-GUM FREZZH MENTHE', bbox: { y0: 0, y1: 30 } }, { text: '1,99 €', bbox: { y0: 0, y1: 90 } }, { text: '9,95 € le kg', bbox: { y0: 0, y1: 12 } }, { text: '3 7 4 5', bbox: { y0: 0, y1: 20 } }]) === 'Chewing-Gum Frezzh Menthe', 'bestName');
 
 let ocr;
 $('photo').onchange = async e => {
   const file = e.target.files[0]; e.target.value = ''; if (!file) return;
   $('hint').textContent = "Lecture de l'étiquette… (le 1er essai télécharge ~10 Mo)";
-  let code = null;
+  let code = null, named = false;
   try {
     const img = await createImageBitmap(file);
-    [code] = await getDet().then(d => d.detect(img)).catch(() => []);
-    if (code) await lookup(code.rawValue);
+    code = await detectOnce(img);
+    if (code) named = await lookup(code.rawValue);
+    const found = $('hint').textContent;
+    $('hint').textContent = "Lecture de l'étiquette…";
     ocr ??= import('https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.esm.min.js')
       .then(T => (T.default ?? T).createWorker('fra'));
     // Tesseract rate les très gros chiffres : on lit l'image à 3 tailles (petits textes / gros prix)
@@ -585,13 +662,21 @@ $('photo').onchange = async e => {
       const { data } = await w.recognize(c);
       lines.push(...data.lines.map(l => ({ text: l.text, bbox: { y0: l.bbox.y0 / k, y1: l.bbox.y1 / k } })));
     }
-    const v = bestPrice(lines);
+    const v = bestPrice(lines), label = bestName(lines);
+    // Le nom de l'étiquette remplace un nom inconnu ("Article 871…"), un champ vide, ou un nom de base plus vague
+    // qu'il prolonge ("Frezzh Peppermint" -> "Chewing-Gum Frezzh Menthe"). Jamais un nom que tu as donné.
+    const cur = $('name').value, first = key(cur.split(/[\s–·-]+/)[0] || '');
+    const useLabel = label && named !== 'mine' && (!cur || /^Article \d+$/.test(cur)
+      || (named === 'db' && first.length >= 3 && key(label).includes(first) && label.length > cur.length));
+    if (useLabel) $('name').value = label;
     if (v == null) {
-      if (!code) $('hint').textContent = 'Rien trouvé : cadre bien le prix ou le code-barres et réessaie (ou tape-le).';
+      $('hint').textContent = useLabel ? `Nom lu sur l'étiquette : « ${label} ». Prix non trouvé, tape-le.`
+        : code ? found : 'Rien trouvé : cadre bien le prix ou le code-barres et réessaie (ou tape-le).';
+      if (useLabel) $('price').focus();
       return;
     }
     setNum($('price'), v);
-    $('hint').textContent = `Prix lu sur l'étiquette : ${eur(v)} — vérifie avant d'ajouter.`;
+    $('hint').textContent = `Prix lu sur l'étiquette : ${eur(v)}${useLabel ? ` · nom : « ${label} »` : ''} — vérifie avant d'ajouter.`;
     $($('name').value ? 'qty' : 'name').focus();
   } catch (err) {
     ocr = null;
