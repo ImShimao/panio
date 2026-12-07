@@ -2,7 +2,7 @@
 <html lang="fr">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Panio – le total de tes courses</title>
 <link rel="icon" href="logo.svg">
 <link rel="manifest" href="manifest.json">
@@ -10,79 +10,114 @@
 <meta name="description" content="Panio : calcule le total de tes courses en direct. Code-barres, photo du prix, promos, liste, budget et historique. Gratuit, sans compte.">
 <meta name="theme-color" content="#16a34a">
 <style>
-  :root { --g:#16a34a; --bg:#f6f7f6; --card:#fff; --txt:#1a1a1a; --mut:#6b7280; --red:#dc2626; }
-  * { box-sizing:border-box; }
-  body { margin:0; font-family:system-ui,-apple-system,sans-serif; background:var(--bg); color:var(--txt); }
-  header { position:sticky; top:0; z-index:5; background:var(--g); color:#fff; padding:12px 16px 14px; }
-  .brand { display:flex; align-items:center; gap:8px; font-weight:700; font-size:18px; }
-  .gear { margin-left:auto; background:rgba(255,255,255,.18); padding:6px 10px; font-size:18px; line-height:1; }
-  .brand img { width:28px; height:28px; border-radius:7px; background:#fff; }
-  .tlabel { font-size:13px; opacity:.85; margin-top:8px; text-transform:uppercase; letter-spacing:.06em; }
-  .total { font-size:44px; font-weight:800; margin:0 0 2px; font-variant-numeric:tabular-nums; }
-  .sub { font-size:14px; opacity:.9; display:flex; align-items:center; gap:8px; flex-wrap:wrap; }
-  .sub input { width:80px; padding:4px 6px; border:0; border-radius:6px; font-size:14px; }
-  .bar { height:6px; background:rgba(255,255,255,.3); border-radius:3px; margin-top:8px; overflow:hidden; }
-  .bar div { height:100%; background:#fff; width:0; transition:width .2s; }
+  :root { --g:#16a34a; --g2:#ecfdf3; --bg:#f4f6f5; --card:#fff; --txt:#1a1a1a; --mut:#6b7280; --line:#e5e7eb; --red:#dc2626; }
+  * { box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
+  body { margin:0; font-family:system-ui,-apple-system,"Segoe UI",sans-serif; background:var(--bg); color:var(--txt); }
+  button { font:inherit; border:0; border-radius:12px; padding:12px; cursor:pointer; color:inherit; }
+  button:active, label.btn:active { transform:scale(.97); }
+  input, select { font:inherit; font-size:16px; padding:11px; border:1px solid #d1d5db; border-radius:10px; width:100%; background:#fff; color:inherit; }
+  input:focus, select:focus { outline:2px solid var(--g); outline-offset:-1px; border-color:transparent; }
+  [hidden] { display:none !important; }
+
+  /* Bandeau du total */
+  header { position:sticky; top:0; z-index:5; background:var(--g); color:#fff; padding:calc(10px + env(safe-area-inset-top)) 16px 12px; box-shadow:0 2px 8px rgba(0,0,0,.12); }
   header.over { background:var(--red); }
-  main { padding:12px; max-width:560px; margin:auto; }
-  form { background:var(--card); border-radius:14px; padding:12px; display:grid; grid-template-columns:1fr 1fr; gap:8px; box-shadow:0 1px 3px rgba(0,0,0,.08); }
-  form.editing { outline:2px solid var(--g); }
-  form label { font-size:12px; color:var(--mut); display:flex; flex-direction:column; gap:3px; }
-  form .full { grid-column:1/-1; }
-  input, select { font:inherit; padding:10px; border:1px solid #d1d5db; border-radius:9px; width:100%; background:#fff; color:inherit; }
-  .qtyrow { display:flex; gap:6px; } .qtyrow input { flex:1; min-width:56px; } .qtyrow select { width:auto; max-width:55%; padding:10px 6px; }
-  button { font:inherit; border:0; border-radius:10px; padding:11px; cursor:pointer; }
-  .primary { background:var(--g); color:#fff; font-weight:600; }
-  .ghost { background:#ecfdf3; color:var(--g); font-weight:600; }
-  label.ghost { flex-direction:row !important; justify-content:center; align-items:center; font-size:inherit !important; color:var(--g) !important; font-weight:600; border-radius:10px; padding:11px; cursor:pointer; }
-  .hint { font-size:12px; color:var(--mut); min-height:1em; }
-  .sechead { font-weight:700; font-size:14px; color:var(--mut); margin:16px 2px 6px; }
-  ul { list-style:none; padding:0; margin:8px 0 14px; }
-  li { background:var(--card); border-radius:12px; padding:10px 12px; margin-bottom:8px; display:flex; align-items:center; gap:10px; box-shadow:0 1px 2px rgba(0,0,0,.06); }
+  .brand { display:flex; align-items:center; gap:8px; font-weight:700; font-size:17px; }
+  .brand img { width:26px; height:26px; border-radius:7px; background:#fff; }
+  .gear { margin-left:auto; background:rgba(255,255,255,.18); padding:7px 11px; font-size:17px; line-height:1; }
+  .tlabel { font-size:12px; opacity:.85; margin-top:8px; text-transform:uppercase; letter-spacing:.07em; }
+  .total { font-size:44px; font-weight:800; line-height:1.1; font-variant-numeric:tabular-nums; }
+  .sub { font-size:14px; opacity:.92; display:flex; align-items:center; gap:6px 10px; flex-wrap:wrap; margin-top:4px; }
+  .sub input { width:86px; padding:5px 8px; border:0; border-radius:8px; color:var(--txt); }
+  .bar { height:5px; background:rgba(255,255,255,.3); border-radius:3px; margin-top:8px; overflow:hidden; }
+  .bar div { height:100%; background:#fff; width:0; transition:width .25s; }
+  header.compact { padding-top:calc(8px + env(safe-area-inset-top)); padding-bottom:8px; }
+  header.compact .brand, header.compact .sub { display:none; }
+  header.compact .tlabel { display:inline; margin:0 8px 0 0; }
+  header.compact .total { display:inline; font-size:26px; }
+
+  main { padding:12px 12px calc(90px + env(safe-area-inset-bottom)); max-width:560px; margin:auto; }
+
+  /* Formulaire */
+  form#f { background:var(--card); border-radius:16px; padding:12px; display:grid; grid-template-columns:1fr 1fr; gap:10px; box-shadow:0 1px 3px rgba(0,0,0,.07); }
+  form#f.editing { outline:2px solid var(--g); }
+  .full { grid-column:1/-1; }
+  .fl { font-size:12px; color:var(--mut); display:flex; flex-direction:column; gap:4px; min-width:0; }
+  .qtyrow { display:flex; gap:6px; }
+  .qtyrow input { flex:1; min-width:52px; }
+  .qtyrow select { width:auto; max-width:58%; padding:11px 6px; }
+  .primary { background:var(--g); color:#fff; font-weight:650; }
+  .ghost, label.btn { background:var(--g2); color:var(--g); font-weight:650; }
+  label.btn { display:flex; justify-content:center; align-items:center; gap:6px; border-radius:12px; padding:12px; cursor:pointer; text-align:center; }
+  .capture { font-size:16px; padding:14px 10px !important; }
+  .more { border-top:1px solid var(--line); padding-top:8px; }
+  .more summary { cursor:pointer; color:var(--mut); font-size:14px; padding:4px 0; list-style:none; display:flex; justify-content:space-between; gap:8px; }
+  .more summary::-webkit-details-marker { display:none; }
+  .more summary::after { content:'▾'; }
+  .more[open] summary::after { content:'▴'; }
+  .more summary b { color:var(--txt); font-weight:600; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  .more .inner { display:grid; gap:10px; margin-top:8px; }
+  .hint { font-size:13px; color:var(--mut); min-height:1.2em; }
+  .link { background:none; color:var(--mut); padding:6px 0; font-size:14px; text-decoration:underline; }
+  .link.danger { color:var(--red); }
+
+  /* Listes */
+  .sechead { font-weight:700; font-size:14px; color:var(--mut); margin:18px 4px 6px; }
+  ul { list-style:none; padding:0; margin:8px 0 12px; }
+  li { background:var(--card); border-radius:14px; padding:8px 8px 8px 12px; margin-bottom:8px; display:flex; align-items:center; gap:8px; box-shadow:0 1px 2px rgba(0,0,0,.06); }
   li.todo { background:transparent; box-shadow:none; border:1.5px dashed #cbd5e1; }
-  li .n { flex:1; min-width:0; }
-  li .n b { display:block; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
-  li .n small { color:var(--mut); }
-  li .edit { background:none; padding:2px 0; color:inherit; font-size:inherit; text-align:left; }
-  li .take { padding:8px 10px; white-space:nowrap; }
-  .badge { display:inline-block; background:#fef3c7; color:#92400e; border-radius:6px; padding:0 6px; font-size:12px; font-weight:600; }
-  li .q { display:flex; align-items:center; gap:4px; white-space:nowrap; }
-  li .q button { width:32px; height:32px; padding:0; background:#f3f4f6; }
-  li .lt { font-weight:700; min-width:64px; text-align:right; font-variant-numeric:tabular-nums; }
+  li .n { flex:1; min-width:0; background:none; padding:4px 0; text-align:left; border-radius:8px; }
+  li .n > span { display:block; }
+  li .n .nm { font-weight:650; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  li .n .dt { color:var(--mut); font-size:13px; margin-top:2px; }
+  li .take { padding:10px 12px; white-space:nowrap; font-size:14px; }
+  .badge { display:inline-block; background:#fef3c7; color:#92400e; border-radius:6px; padding:0 6px; font-size:12px; font-weight:650; }
+  li .q { display:flex; align-items:center; gap:2px; white-space:nowrap; }
+  li .q button { width:36px; height:36px; padding:0; background:#f1f3f4; font-size:18px; }
+  li .q span { min-width:26px; text-align:center; font-variant-numeric:tabular-nums; }
+  li .lt { font-weight:750; min-width:62px; text-align:right; font-variant-numeric:tabular-nums; }
   li .lt s { display:block; font-weight:400; font-size:12px; color:var(--mut); }
-  li .del { background:none; color:var(--red); padding:4px 6px; }
-  .empty { text-align:center; color:var(--mut); padding:24px; }
-  .clear { width:100%; background:none; color:var(--red); }
-  .finish { width:100%; margin-bottom:4px; }
-  details#histBox { margin-top:18px; }
-  details#histBox > summary { font-weight:700; cursor:pointer; padding:8px 0; }
-  .trip { background:var(--card); border-radius:12px; margin-bottom:8px; padding:10px 12px; box-shadow:0 1px 2px rgba(0,0,0,.06); }
+  li .del { background:none; color:#9ca3af; padding:8px; font-size:15px; }
+  .empty { text-align:center; color:var(--mut); padding:28px 16px; line-height:1.5; }
+  .empty b { display:block; font-size:28px; margin-bottom:6px; }
+  .finish { width:100%; padding:14px; font-size:17px; }
+  .clear { width:100%; background:none; color:var(--red); font-size:14px; }
+
+  /* Historique */
+  details#histBox { margin-top:20px; }
+  details#histBox > summary { font-weight:700; cursor:pointer; padding:8px 4px; }
+  .trip { background:var(--card); border-radius:14px; margin-bottom:8px; padding:12px; box-shadow:0 1px 2px rgba(0,0,0,.06); }
   .trip summary { display:flex; justify-content:space-between; cursor:pointer; }
   .trip ul { margin:8px 0; font-size:14px; color:var(--mut); }
-  .trip li { display:flex; justify-content:space-between; background:none; box-shadow:none; padding:2px 0; margin:0; border:0; }
-  .trip .row { display:flex; gap:8px; } .trip .row button { flex:1; padding:8px; }
-  .tools { display:flex; gap:8px; margin:8px 0; }
-  .sheet { width:min(94vw,520px); max-height:88vh; padding:0 16px 16px; }
-  .sheet::backdrop, #scan::backdrop { background:rgba(0,0,0,.4); }
-  .shead { position:sticky; top:0; background:#fff; display:flex; justify-content:space-between; align-items:center; padding:14px 0 10px; font-size:18px; }
-  .shead button { padding:8px 12px; }
-  .sheet h3 { font-size:15px; margin:14px 0 8px; }
-  .sheet section + section { border-top:1px solid #e5e7eb; margin-top:12px; }
+  .trip li { display:flex; justify-content:space-between; background:none; box-shadow:none; padding:2px 0; margin:0; border:0; border-radius:0; }
+  .trip .row { display:flex; gap:8px; } .trip .row button { flex:1; padding:9px; font-size:14px; }
+
+  /* Fenêtres */
+  dialog { border:0; border-radius:18px; padding:0; width:min(94vw,500px); max-height:90vh; overflow:auto; }
+  dialog::backdrop { background:rgba(0,0,0,.45); }
+  .sheet { padding:0 16px 16px; }
+  .shead { position:sticky; top:0; z-index:1; background:#fff; display:flex; justify-content:space-between; align-items:center; padding:14px 0 10px; font-size:18px; }
+  .shead button { padding:8px 14px; }
+  .sheet h3 { font-size:15px; margin:12px 0 8px; }
+  .sheet section + section { border-top:1px solid var(--line); margin-top:14px; }
   .chips { display:flex; flex-wrap:wrap; gap:6px; }
-  .chip { display:inline-flex; align-items:center; gap:2px; background:#fef3c7; color:#92400e; border-radius:999px; padding:4px 4px 4px 10px; font-size:14px; font-weight:600; }
-  .chip button { background:none; color:inherit; padding:2px 6px; font-size:13px; }
+  .chip { display:inline-flex; align-items:center; gap:2px; background:#fef3c7; color:#92400e; border-radius:999px; padding:4px 4px 4px 11px; font-size:14px; font-weight:650; }
+  .chip button { background:none; padding:3px 7px; font-size:13px; }
   .padd { display:flex; gap:6px; margin-top:10px; }
-  .padd select { flex:1.4; } .padd input { flex:1; min-width:0; } .padd button { padding:10px 12px; }
-  .link { background:none; color:var(--mut); padding:8px 0; font-size:14px; text-decoration:underline; }
-  .link.danger { color:var(--red); }
-  .tools > * { flex:1; font-size:14px !important; padding:9px !important; }
-  dialog { border:0; border-radius:16px; padding:0; width:min(92vw,480px); }
+  .padd select { flex:1.5; } .padd input { flex:1; min-width:0; } .padd button { padding:10px 14px; }
+  .tools { display:flex; gap:8px; margin:8px 0; }
+  .tools > * { flex:1; font-size:15px; }
   .cam { position:relative; background:#000; }
   .cam video { width:100%; display:block; aspect-ratio:3/4; object-fit:cover; }
   .cam::after { content:''; position:absolute; left:8%; right:8%; top:36%; bottom:36%; border:3px solid rgba(255,255,255,.9); border-radius:12px; box-shadow:0 0 0 999px rgba(0,0,0,.3); }
-  dialog p { margin:10px 12px 0; font-size:13px; color:var(--mut); }
-  dialog .foot { padding:10px 12px 12px; display:flex; gap:8px; }
-  dialog .foot input { flex:1; min-width:0; }
+  #scan p { margin:10px 14px 0; font-size:14px; color:var(--mut); }
+  #scan .foot { padding:10px 12px 12px; display:flex; gap:8px; }
+  #scan .foot input { flex:1; min-width:0; }
+
+  /* Bandeau "Annuler" */
+  #toast { position:fixed; left:50%; transform:translateX(-50%); bottom:calc(16px + env(safe-area-inset-bottom)); z-index:20; display:flex; align-items:center; gap:12px; background:#1f2937; color:#fff; border-radius:14px; padding:10px 10px 10px 16px; box-shadow:0 6px 20px rgba(0,0,0,.25); width:max-content; max-width:calc(100vw - 24px); font-size:15px; }
+  #toast span { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  #toast button { background:rgba(255,255,255,.14); color:#86efac; font-weight:700; padding:8px 12px; }
 </style>
 </head>
 <body>
@@ -91,33 +126,39 @@
   <div class="tlabel">Prix total</div>
   <div class="total" id="total" aria-live="polite">0,00 €</div>
   <div class="sub">
-    <span id="count">0 article</span> ·
-    <label>Budget <input id="budget" type="number" inputmode="decimal" min="0" step="0.01" placeholder="—"></label>
+    <span id="count">0 article</span>
+    <label>Budget <input id="budget" type="text" inputmode="decimal" placeholder="—" aria-label="Budget en euros"></label>
     <span id="left"></span>
   </div>
   <div class="bar"><div id="barfill"></div></div>
 </header>
 
 <main>
-  <form id="f" autocomplete="off">
-    <label class="full">Article <input id="name" list="known" required placeholder="ex : Pâtes"><datalist id="known"></datalist></label>
-    <label><span id="priceLbl">Prix (€)</span> <input id="price" type="number" inputmode="decimal" min="0" step="0.01" placeholder="1,25"></label>
-    <label>Quantité
-      <span class="qtyrow"><input id="qty" type="number" inputmode="decimal" min="0.001" step="any" value="1" required>
+  <form id="f" autocomplete="off" novalidate>
+    <button type="button" class="ghost capture" id="scanBtn">📷 Scanner</button>
+    <label class="btn capture">📸 Photo étiquette<input type="file" id="photo" accept="image/*" capture="environment" hidden></label>
+    <label class="fl full">Article <input id="name" list="known" placeholder="ex : Pâtes" enterkeyhint="next"><datalist id="known"></datalist></label>
+    <label class="fl"><span id="priceLbl">Prix d'une pièce (€)</span><input id="price" type="text" inputmode="decimal" placeholder="1,25" enterkeyhint="done"></label>
+    <label class="fl">Quantité
+      <span class="qtyrow"><input id="qty" type="text" inputmode="decimal" value="1" aria-label="Quantité">
         <select id="unit" aria-label="Unité"><option value="u">pièce(s)</option><option value="kg">kg (au poids)</option></select></span>
     </label>
-    <label class="full" id="sizeRow">Format du paquet (optionnel)
-      <span class="qtyrow"><input id="sizeN" type="number" inputmode="decimal" min="0" step="any" placeholder="ex : 500">
-        <select id="sizeU" aria-label="Unité du format"><option>g</option><option>kg</option><option>ml</option><option>cl</option><option>L</option></select></span>
-    </label>
-    <label class="full">Promo
-      <select id="promo"></select>
-    </label>
-    <button type="button" class="ghost" id="scanBtn">📷 Scanner</button>
-    <label class="ghost">📸 Photo étiquette<input type="file" id="photo" accept="image/*" capture="environment" hidden></label>
+    <details class="more full" id="more">
+      <summary><span>Format, promo</span><b id="moreSum"></b></summary>
+      <div class="inner">
+        <label class="fl" id="sizeRow">Format du paquet (pour le prix au kilo)
+          <span class="qtyrow"><input id="sizeN" type="text" inputmode="decimal" placeholder="ex : 500" aria-label="Format">
+            <select id="sizeU" aria-label="Unité du format"><option>g</option><option>kg</option><option>ml</option><option>cl</option><option>L</option></select></span>
+        </label>
+        <label class="fl">Promo <select id="promo"></select></label>
+      </div>
+    </details>
     <button class="primary" id="addBtn">Ajouter</button>
     <button type="button" class="ghost" id="todoBtn">📝 À prendre</button>
-    <div class="hint full" id="hint"></div>
+    <div class="full" style="display:flex;justify-content:space-between;gap:8px;align-items:center">
+      <div class="hint" id="hint"></div>
+      <button type="button" class="link" id="cancelEdit" hidden>Annuler la modification</button>
+    </div>
   </form>
 
   <div id="todoBox" hidden><div class="sechead" id="todoHead"></div><ul id="todo"></ul></div>
@@ -128,12 +169,14 @@
   <details id="histBox" hidden><summary>🕘 Historique</summary><div id="hist"></div></details>
 </main>
 
+<div id="toast" role="status" hidden><span id="toastMsg"></span><button id="undoBtn">Annuler</button></div>
+
 <dialog id="settings" class="sheet">
   <div class="shead"><b>Réglages</b><button class="ghost" id="closeSettings">Fermer</button></div>
   <section>
     <h3>🏷️ Mes promos</h3>
     <div id="promoList" class="chips"></div>
-    <form id="promoF" class="padd">
+    <form id="promoF" class="padd" novalidate>
       <select id="pType" aria-label="Type de promo">
         <option value="pct">-X %</option>
         <option value="2e">2e à -X %</option>
@@ -141,8 +184,8 @@
         <option value="lot">X pour Y €</option>
         <option value="off">-X € par article</option>
       </select>
-      <input id="pA" type="number" inputmode="decimal" min="0" step="any" placeholder="X" required aria-label="X">
-      <input id="pB" type="number" inputmode="decimal" min="0" step="any" placeholder="Y €" aria-label="Y en euros" hidden>
+      <input id="pA" type="text" inputmode="decimal" placeholder="X" aria-label="X">
+      <input id="pB" type="text" inputmode="decimal" placeholder="Y €" aria-label="Y en euros" hidden>
       <button class="primary">Ajouter</button>
     </form>
     <div class="hint" id="pHint"></div>
@@ -153,7 +196,7 @@
     <p class="hint">Tout reste sur ce téléphone. Sauvegarde dans un fichier pour changer d'appareil sans rien perdre.</p>
     <div class="tools">
       <button class="ghost" id="exportBtn">💾 Sauvegarder</button>
-      <label class="ghost">📂 Restaurer<input type="file" id="importFile" accept="application/json,.json" hidden></label>
+      <label class="btn">📂 Restaurer<input type="file" id="importFile" accept="application/json,.json" hidden></label>
     </div>
     <button class="link danger" id="wipeBtn">Tout effacer (liste, historique, prix)</button>
   </section>
@@ -162,8 +205,8 @@
 <dialog id="scan">
   <div class="cam"><video id="video" playsinline muted autoplay></video></div>
   <p id="scanMsg">Place le code-barres dans le cadre, à 10-15 cm.</p>
-  <form class="foot" id="manualF">
-    <input id="manual" inputmode="numeric" pattern="[0-9]{8,14}" placeholder="ou tape le code" aria-label="Code-barres">
+  <form class="foot" id="manualF" novalidate>
+    <input id="manual" inputmode="numeric" placeholder="ou tape le code" aria-label="Code-barres">
     <button class="ghost">OK</button>
     <button type="button" class="ghost" id="stop">Fermer</button>
   </form>
@@ -175,6 +218,11 @@ const eur = n => n.toLocaleString('fr-FR', { style: 'currency', currency: 'EUR' 
 const num = n => (+n.toFixed(3)).toLocaleString('fr-FR');
 const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const key = n => n.trim().toLowerCase();
+// Champs texte + clavier décimal : la virgule française marche partout (type=number la refuse sur certains Android).
+const toNum = s => parseFloat(String(s ?? '').replace(/\s/g, '').replace(',', '.'));
+const setNum = (el, v) => { el.value = v == null || v === '' || isNaN(v) ? '' : String(+(+v).toFixed(3)).replace('.', ','); };
+console.assert(toNum('1,25') === 1.25 && toNum(' 2.5 ') === 2.5 && isNaN(toNum('')), 'toNum');
+
 const DEFAULT_PROMOS = Object.freeze(['pct:20', 'pct:30', 'pct:50', '2e:50', '2e:70', 'free:1', 'free:2', 'lot:3:5']);
 const fmtN = n => (+n).toLocaleString('fr-FR');
 function promoLabel(v) {
@@ -185,27 +233,29 @@ function promoLabel(v) {
 }
 const isWeight = i => i.unit === 'kg' || i.unit === 'g';
 
-// Prix d'une ligne, promo comprise. Prix au kg si l'unité est kg ou g.
+// Prix d'une ligne, promo comprise. Prix au kg si l'unité est kg (ou g, ancien format).
 function lineTotal(i) {
   if (i.price == null) return 0;
-  const q = i.qty, p = i.price, [type, n] = (i.promo || '').split(':'), N = +n;
+  const q = i.qty, p = i.price, [type, n, m] = (i.promo || '').split(':'), N = +n;
   let t = p * (i.unit === 'g' ? q / 1000 : q);
   if (type === 'pct') t *= 1 - N / 100;
   else if (!isWeight(i) && type === '2e') t -= p * N / 100 * Math.floor(q / 2);
   else if (!isWeight(i) && type === 'free') t = p * (q - Math.floor(q / (N + 1)));
-  else if (!isWeight(i) && type === 'lot') t = Math.floor(q / N) * +(i.promo.split(':')[2]) + (q % N) * p;
+  else if (!isWeight(i) && type === 'lot') t = Math.floor(q / N) * +m + (q % N) * p;
   else if (!isWeight(i) && type === 'off') t = Math.max(0, p - N) * q;
   return Math.round(t * 100) / 100;
 }
 // Somme en centimes : pas de dérive 0.1 + 0.2.
 const totalOf = list => list.reduce((s, i) => s + Math.round(lineTotal(i) * 100), 0) / 100;
-// Prix au kg / L lu dans le nom : "Pâtes 500 g", "Lait 6 x 1 L"…
+const SIZE = /(?:(\d+)\s?[x×]\s?)?(\d+(?:[.,]\d+)?)\s?(kg|g|cl|ml|l)\b/i;
+// Prix au kg / L, depuis le format ou le nom : "500 g", "Lait 6 x 1 L"…
 function perUnit(i) {
-  const m = !isWeight(i) && i.price != null && (i.size || i.name).match(/(?:(\d+)\s?[x×]\s?)?(\d+(?:[.,]\d+)?)\s?(kg|g|cl|ml|l)\b/i);
+  const m = !isWeight(i) && i.price != null && (i.size || i.name).match(SIZE);
   if (!m) return '';
   const u = m[3].toLowerCase(), amount = (+m[1] || 1) * parseFloat(m[2].replace(',', '.')) / { kg: 1, g: 1000, l: 1, cl: 100, ml: 1000 }[u];
   return amount > 0 ? `${eur(i.price / amount)}/${u === 'kg' || u === 'g' ? 'kg' : 'L'}` : '';
 }
+const showSize = s => s ? s.replace('.', ',') : '';
 console.assert(totalOf([{ price: 0.1, qty: 1 }, { price: 0.2, qty: 1 }]) === 0.3, 'cents');
 console.assert(lineTotal({ price: 2, qty: 3, promo: 'free:2' }) === 4, '2+1');
 console.assert(lineTotal({ price: 2, qty: 3, promo: 'free:1' }) === 4, '1+1');
@@ -220,15 +270,14 @@ console.assert(promoLabel('lot:3:5') === `3 pour ${eur(5)}`, 'label lot');
 console.assert(perUnit({ name: 'Pâtes 500 g', price: 0.9 }) === eur(1.8) + '/kg', '€/kg');
 console.assert(perUnit({ name: 'Lait 6 x 1 L', price: 6 }) === eur(1) + '/L', '€/L lot');
 console.assert(perUnit({ name: 'Riz', size: '2 kg', price: 3 }) === eur(1.5) + '/kg', '€/kg format');
-const SIZE = /(?:(\d+)\s?[x×]\s?)?(\d+(?:[.,]\d+)?)\s?(kg|g|cl|ml|l)\b/i;
-const showSize = s => s ? s.replace('.', ',') : '';
+console.assert(SIZE.test('400 g e') && !SIZE.test('Nutella'), 'SIZE');
 
 const load = (k, d) => { try { return JSON.parse(localStorage.getItem(k)) ?? d; } catch { return d; } };
 let items = load('panio.items', []);       // price null = "à prendre"
 let history = load('panio.history', []);
 let prices = load('panio.prices', {});     // dernier prix payé, par nom et par "#code"
 let promos = load('panio.promos', [...DEFAULT_PROMOS]);
-let scannedCode = null, editing = null;
+let scannedCode = null, editing = null, lookupId = 0;
 $('budget').value = localStorage.getItem('panio.budget') || '';
 
 function save() { localStorage.setItem('panio.items', JSON.stringify(items)); render(); }
@@ -238,11 +287,19 @@ function remember(i) {
   localStorage.setItem('panio.prices', JSON.stringify(prices));
 }
 const qtyText = i => i.unit === 'kg' ? `${num(i.qty)} kg` : i.unit === 'g' ? `${num(i.qty)} g` : num(i.qty);
-const estimate = i => lineTotal({ ...i, price: prices[key(i.name)]?.price ?? null });
+const known = i => prices[key(i.name)]?.price ?? null;
+
+// --- Bandeau "Annuler"
+let undoFn = null, toastTimer;
+function toast(msg, undo) {
+  $('toastMsg').textContent = msg; undoFn = undo || null; $('undoBtn').hidden = !undo; $('toast').hidden = false;
+  clearTimeout(toastTimer); toastTimer = setTimeout(() => { $('toast').hidden = true; undoFn = null; }, 5000);
+}
+$('undoBtn').onclick = () => { const f = undoFn; $('toast').hidden = true; undoFn = null; if (f) { if (editing != null) resetForm(); f(); } };
 
 function render() {
   const cart = items.filter(i => i.price != null), todo = items.filter(i => i.price == null);
-  const t = totalOf(cart), b = parseFloat($('budget').value);
+  const t = totalOf(cart), b = toNum($('budget').value);
   $('total').textContent = eur(t);
   const n = cart.reduce((s, i) => s + (isWeight(i) ? 1 : i.qty), 0);
   $('count').textContent = `${num(n)} article${n > 1 ? 's' : ''}` + (todo.length ? ` · ${todo.length} à prendre` : '');
@@ -252,23 +309,29 @@ function render() {
   $('clear').hidden = !items.length; $('finish').hidden = !cart.length;
   $('cartHead').hidden = !(todo.length && cart.length);
 
-  const est = totalOf(todo.map(i => ({ ...i, price: prices[key(i.name)]?.price ?? null })));
+  const est = totalOf(todo.map(i => ({ ...i, price: known(i) })));
   $('todoBox').hidden = !todo.length;
   $('todoHead').textContent = `📝 À prendre (${todo.length})` + (est ? ` · ≈ ${eur(est)}` : '');
-  $('todo').innerHTML = items.map((i, k) => i.price != null ? '' : `
-    <li class="todo">
-      <div class="n"><b>${esc(i.name)}</b><small>${qtyText(i)}${i.size ? ` × ${showSize(i.size)}` : ''}${estimate(i) ? ` · ≈ ${eur(estimate(i))}` : ''}</small></div>
+  $('todo').innerHTML = items.map((i, k) => {
+    if (i.price != null) return '';
+    const e = lineTotal({ ...i, price: known(i) });
+    return `<li class="todo">
+      <button class="n" data-edit="${k}"><span class="nm">${esc(i.name)}</span><span class="dt">${qtyText(i)}${i.size ? ` × ${showSize(i.size)}` : ''}${e ? ` · ≈ ${eur(e)}` : ''}</span></button>
       <button class="ghost take" data-edit="${k}">Mettre le prix</button>
-      <button class="del" data-del="${k}" aria-label="Supprimer">✕</button>
-    </li>`).join('');
+      <button class="del" data-del="${k}" aria-label="Retirer ${esc(i.name)}">✕</button>
+    </li>`;
+  }).join('');
 
-  $('list').innerHTML = cart.length ? items.map((i, k) => i.price == null ? '' : `
-    <li>
-      <div class="n"><b>${esc(i.name)}</b><small><button class="edit" data-edit="${k}" aria-label="Modifier">${eur(i.price)}${isWeight(i) ? '/kg' : ''} ✎</button>${i.size ? ` · ${showSize(i.size)}` : ''}${perUnit(i) ? ` · ${perUnit(i)}` : ''} ${i.promo ? `<span class="badge">${esc(promoLabel(i.promo))}</span>` : ''}</small></div>
-      <div class="q">${isWeight(i) ? `<span>${qtyText(i)}</span>` : `<button data-k="${k}" data-d="-1" aria-label="Moins">−</button><span>${num(i.qty)}</span><button data-k="${k}" data-d="1" aria-label="Plus">+</button>`}</div>
-      <div class="lt">${i.promo && lineTotal({ ...i, promo: '' }) !== lineTotal(i) ? `<s>${eur(lineTotal({ ...i, promo: '' }))}</s>` : ''}${eur(lineTotal(i))}</div>
-      <button class="del" data-del="${k}" aria-label="Supprimer">✕</button>
-    </li>`).join('') : (todo.length ? '' : '<div class="empty">Ton panier est vide.<br>Ajoute un article, scanne-le, ou prépare ta liste avec « À prendre ».</div>');
+  $('list').innerHTML = cart.length ? items.map((i, k) => {
+    if (i.price == null) return '';
+    const full = lineTotal({ ...i, promo: '' }), lt = lineTotal(i), pu = perUnit(i);
+    return `<li>
+      <button class="n" data-edit="${k}" aria-label="Modifier ${esc(i.name)}"><span class="nm">${esc(i.name)}</span><span class="dt">${eur(i.price)}${isWeight(i) ? '/kg' : ''}${i.size ? ` · ${showSize(i.size)}` : ''}${pu ? ` · ${pu}` : ''} ${i.promo ? `<span class="badge">${esc(promoLabel(i.promo))}</span>` : ''}</span></button>
+      <div class="q">${isWeight(i) ? `<span>${qtyText(i)}</span>` : `<button data-k="${k}" data-d="-1" aria-label="Un de moins">−</button><span>${num(i.qty)}</span><button data-k="${k}" data-d="1" aria-label="Un de plus">+</button>`}</div>
+      <div class="lt">${full !== lt ? `<s>${eur(full)}</s>` : ''}${eur(lt)}</div>
+      <button class="del" data-del="${k}" aria-label="Retirer ${esc(i.name)}">✕</button>
+    </li>`;
+  }).join('') : (todo.length ? '' : '<div class="empty"><b>🛒</b>Ton panier est vide.<br>Scanne un article, prends l\'étiquette en photo,<br>ou prépare ta liste avec « À prendre ».</div>');
 }
 
 function renderHistory() {
@@ -287,31 +350,40 @@ function syncUnit() {
   const w = $('unit').value !== 'u';
   $('priceLbl').textContent = w ? 'Prix au kilo (€/kg)' : "Prix d'une pièce (€)";
   $('sizeRow').hidden = w;
+  syncMore();
+}
+function syncMore() {
+  const sn = toNum($('sizeN').value), parts = [];
+  if ($('unit').value === 'u' && sn > 0) parts.push(`${num(sn)} ${$('sizeU').value}`);
+  if ($('promo').value) parts.push(promoLabel($('promo').value));
+  $('moreSum').textContent = parts.join(' · ');
 }
 function setSize(str) {
   const m = str && str.match(SIZE);
-  $('sizeN').value = m ? (+m[1] || 1) * parseFloat(m[2].replace(',', '.')) : '';
+  setNum($('sizeN'), m ? (+m[1] || 1) * parseFloat(m[2].replace(',', '.')) : '');
   $('sizeU').value = m ? (m[3].toLowerCase() === 'l' ? 'L' : m[3].toLowerCase()) : 'g';
+  syncMore();
 }
-console.assert(SIZE.test('400 g e') && !SIZE.test('Nutella'), 'SIZE');
 function resetForm() {
-  $('f').reset(); $('qty').value = 1; syncUnit();
-  editing = null; scannedCode = null; $('f').classList.remove('editing'); $('addBtn').textContent = 'Ajouter';
+  $('f').reset(); $('qty').value = '1'; $('more').open = false; syncUnit();
+  editing = null; scannedCode = null; lookupId++;
+  $('f').classList.remove('editing'); $('addBtn').textContent = 'Ajouter'; $('cancelEdit').hidden = true;
 }
 function readForm(withPrice) {
-  const name = $('name').value.trim(), qty = parseFloat($('qty').value), price = parseFloat($('price').value);
-  if (!name) { $('name').focus(); return null; }
-  if (!(qty > 0)) { $('qty').focus(); return null; }
+  const name = $('name').value.trim(), qty = toNum($('qty').value), price = toNum($('price').value);
+  if (!name) { $('hint').textContent = "Donne un nom à l'article."; $('name').focus(); return null; }
+  if (!(qty > 0)) { $('hint').textContent = 'Quantité invalide.'; $('qty').focus(); return null; }
   if (withPrice && !(price >= 0)) { $('hint').textContent = 'Entre le prix (ou utilise « À prendre »).'; $('price').focus(); return null; }
-  const it = { name, qty, unit: $('unit').value, promo: $('promo').value, price: withPrice ? price : null };
-  const sn = parseFloat($('sizeN').value);
+  const it = { name, qty, unit: $('unit').value, promo: $('promo').value, price: withPrice ? Math.round(price * 100) / 100 : null };
+  const sn = toNum($('sizeN').value);
   if (it.unit === 'u' && sn > 0) it.size = `${+sn} ${$('sizeU').value}`;
   const code = scannedCode ?? (editing != null ? items[editing].code : null);
   if (code) it.code = code;
   return it;
 }
 function put(it) {
-  if (editing != null) items[editing] = it;
+  const before = items.slice(), wasEditing = editing != null;
+  if (wasEditing) items[editing] = it;
   else {
     // Un article de la liste "à prendre" du même nom est coché, pas ajouté en double.
     const k = it.price != null ? items.findIndex(x => x.price == null && key(x.name) === key(it.name)) : -1;
@@ -319,44 +391,59 @@ function put(it) {
   }
   if (it.price != null) remember(it);
   resetForm(); $('hint').textContent = '';
-  save(); renderHistory(); $('name').focus();
+  save(); renderHistory();
+  toast(wasEditing ? `Modifié : ${it.name}` : it.price == null ? `À prendre : ${it.name}` : `Ajouté : ${it.name} · ${eur(lineTotal(it))}`,
+    () => { items = before; save(); });
+  if (!wasEditing) $('name').focus();
 }
 $('f').onsubmit = e => { e.preventDefault(); const it = readForm(true); if (it) put(it); };
 $('todoBtn').onclick = () => { const it = readForm(false); if (it) put(it); };
+$('cancelEdit').onclick = () => { resetForm(); $('hint').textContent = ''; };
 $('unit').onchange = syncUnit;
+$('promo').onchange = $('sizeU').onchange = $('sizeN').oninput = syncMore;
 $('name').oninput = () => {
   const k = prices[key($('name').value)];
   if (k && !$('price').value && editing == null) {
-    $('price').value = k.price; if (k.unit) { $('unit').value = k.unit; syncUnit(); } if (k.size) setSize(k.size);
+    setNum($('price'), k.price); if (k.unit) { $('unit').value = k.unit; syncUnit(); } if (k.size) setSize(k.size);
     $('hint').textContent = `Dernier prix payé : ${eur(k.price)}`;
   }
 };
 function edit(k) {
-  const i = items[k]; editing = k;
+  const i = items[k]; resetForm(); editing = k;
   const g = i.unit === 'g'; // ancien format en grammes -> kg
-  $('name').value = i.name; $('qty').value = g ? i.qty / 1000 : i.qty; $('unit').value = g ? 'kg' : i.unit || 'u'; $('promo').value = i.promo || '';
-  setSize(i.size);
-  $('price').value = i.price ?? prices[key(i.name)]?.price ?? ''; syncUnit();
-  $('f').classList.add('editing'); $('addBtn').textContent = i.price == null ? 'Dans le panier' : 'Enregistrer';
-  $('hint').textContent = i.price == null && prices[key(i.name)] ? `Dernier prix payé : ${eur(prices[key(i.name)].price)}` : '';
-  $('f').scrollIntoView({ behavior: 'smooth', block: 'center' }); $('price').focus();
+  $('name').value = i.name; setNum($('qty'), g ? i.qty / 1000 : i.qty); $('unit').value = g ? 'kg' : i.unit || 'u';
+  $('promo').value = promos.includes(i.promo) ? i.promo : '';
+  setSize(i.size); setNum($('price'), i.price ?? known(i)); syncUnit();
+  $('f').classList.add('editing'); $('cancelEdit').hidden = false;
+  $('addBtn').textContent = i.price == null ? '🛒 Dans le panier' : 'Enregistrer';
+  $('hint').textContent = i.price == null && known(i) != null ? `Dernier prix payé : ${eur(known(i))}` : '';
+  scrollTo({ top: 0, behavior: 'smooth' }); $('price').focus({ preventScroll: true });
 }
 
 $('list').onclick = $('todo').onclick = e => {
   const b = e.target.closest('button'); if (!b) return;
   if (b.dataset.edit) return edit(+b.dataset.edit);
   if (editing != null) resetForm(); // les index changent : on abandonne la modif en cours
-  if (b.dataset.del) items.splice(+b.dataset.del, 1);
-  else { const i = items[+b.dataset.k]; i.qty = Math.max(0, i.qty + +b.dataset.d); if (!i.qty) items.splice(+b.dataset.k, 1); }
+  const before = items.slice();
+  if (b.dataset.del) { const [it] = items.splice(+b.dataset.del, 1); toast(`Retiré : ${it.name}`, () => { items = before; save(); }); }
+  else {
+    const i = items[+b.dataset.k]; i.qty = Math.max(0, i.qty + +b.dataset.d);
+    if (!i.qty) { items.splice(+b.dataset.k, 1); toast(`Retiré : ${i.name}`, () => { i.qty = 1; items = before; save(); }); }
+  }
   save();
 };
 $('budget').oninput = () => { localStorage.setItem('panio.budget', $('budget').value); render(); };
-$('clear').onclick = () => { if (confirm('Vider toute la liste ?')) { items = []; resetForm(); save(); } };
+$('clear').onclick = () => {
+  const before = items; items = []; resetForm(); save();
+  toast('Liste vidée', () => { items = before; save(); });
+};
 $('finish').onclick = () => {
   const cart = items.filter(i => i.price != null), left = items.length - cart.length;
   if (!confirm(`Terminer les courses (${eur(totalOf(cart))}) et les ranger dans l'historique ?` + (left ? `\n${left} article(s) pas pris seront retirés.` : ''))) return;
+  const before = items;
   history.unshift({ date: Date.now(), total: totalOf(cart), items: cart });
   items = []; resetForm(); save(); renderHistory();
+  toast(`Courses rangées : ${eur(totalOf(cart))}`, () => { history.shift(); items = before; save(); renderHistory(); });
 };
 $('hist').onclick = e => {
   const b = e.target.closest('button'); if (!b) return;
@@ -365,15 +452,26 @@ $('hist').onclick = e => {
     // Recharge en "à prendre" : tu mets le prix du jour en rayon.
     items = history[+b.dataset.reuse].items.map(({ name, qty, unit, code, size }) => ({ name, qty, unit, code, size, price: null }));
     resetForm(); save(); scrollTo({ top: 0, behavior: 'smooth' });
-  } else if (confirm("Supprimer ces courses de l'historique ?")) { history.splice(+b.dataset.hdel, 1); renderHistory(); }
+  } else {
+    const k = +b.dataset.hdel, [t] = history.splice(k, 1); renderHistory();
+    toast('Courses supprimées de l\'historique', () => { history.splice(k, 0, t); renderHistory(); });
+  }
 };
 
-// --- Code-barres -> Open Food Facts (nom) + Open Prices (dernier prix connu)
+// Bandeau compact quand on fait défiler (seuils écartés pour éviter le clignotement).
+addEventListener('scroll', () => {
+  const h = $('hdr'), y = scrollY;
+  if (y > 90 && !h.classList.contains('compact')) h.classList.add('compact');
+  else if (y < 10 && h.classList.contains('compact')) h.classList.remove('compact');
+}, { passive: true });
+
+// --- Code-barres -> Open Food Facts (nom, format) + Open Prices (dernier prix connu)
 async function lookup(code) {
+  const run = ++lookupId;
   scannedCode = code;
   const mine = prices['#' + code];
   if (mine) {
-    $('name').value = mine.name; $('price').value = mine.price; if (mine.unit) $('unit').value = mine.unit; syncUnit(); setSize(mine.size);
+    $('name').value = mine.name; setNum($('price'), mine.price); if (mine.unit) $('unit').value = mine.unit; syncUnit(); setSize(mine.size);
     $('hint').textContent = `Déjà acheté : dernier prix payé ${eur(mine.price)}`; $('qty').focus(); return;
   }
   $('hint').textContent = `Code ${code} : recherche…`;
@@ -381,13 +479,14 @@ async function lookup(code) {
     fetch(`https://world.openfoodfacts.org/api/v2/product/${code}.json?fields=product_name,brands,quantity`).then(r => r.json()),
     fetch(`https://prices.openfoodfacts.org/api/v1/prices?product_code=${code}&order_by=-date&size=1`).then(r => r.json()),
   ]);
+  if (run !== lookupId) return; // l'article a été ajouté ou un autre scan a suivi : on n'écrase rien
   const prod = p.value?.product, last = pr.value?.items?.[0];
   $('name').value = prod?.product_name ? [prod.product_name, prod.brands?.split(',')[0]].filter(Boolean).join(' – ') : $('name').value || `Article ${code}`;
   if (prod?.quantity) { $('unit').value = 'u'; syncUnit(); setSize(prod.quantity); }
-  if (last?.currency === 'EUR') $('price').value = last.price;
+  if (last?.currency === 'EUR') setNum($('price'), last.price);
   $('hint').textContent = last?.currency === 'EUR'
     ? `Prix indicatif (relevé le ${new Date(last.date).toLocaleDateString('fr-FR')}) — vérifie l'étiquette en rayon.`
-    : prod ? 'Produit trouvé, entre le prix affiché en rayon.' : 'Produit inconnu, complète le nom et le prix.';
+    : prod ? 'Produit trouvé, entre le prix affiché en rayon.' : p.status === 'rejected' ? 'Pas de réseau : entre le nom et le prix.' : 'Produit inconnu, complète le nom et le prix.';
   $(last ? 'qty' : 'price').focus();
 }
 
@@ -403,43 +502,46 @@ const getDet = () => detP ??= (async () => {
   return new Z({ formats: F });
 })().catch(err => { detP = null; throw err; });
 
-let stream = null, scanning = false;
+let stream = null, scanId = 0;
 function stopScan() {
-  scanning = false; stream?.getTracks().forEach(t => t.stop()); stream = null;
+  scanId++; stream?.getTracks().forEach(t => t.stop()); stream = null;
   if ($('scan').open) $('scan').close();
 }
 $('stop').onclick = stopScan;
-$('scan').onclose = () => { scanning = false; stream?.getTracks().forEach(t => t.stop()); stream = null; };
+$('scan').onclose = () => { scanId++; stream?.getTracks().forEach(t => t.stop()); stream = null; };
 $('manualF').onsubmit = e => {
   e.preventDefault(); const c = $('manual').value.replace(/\D/g, '');
-  if (c.length < 8) return $('manual').focus();
+  if (c.length < 8) { $('scanMsg').textContent = 'Un code-barres fait 8 à 13 chiffres.'; return $('manual').focus(); }
   stopScan(); $('manual').value = ''; lookup(c);
 };
 $('scanBtn').onclick = async () => {
+  const run = ++scanId, alive = () => run === scanId;
   $('scanMsg').textContent = 'Place le code-barres dans le cadre, à 10-15 cm.';
-  $('scan').showModal(); scanning = true;
+  $('scan').showModal();
   const detTry = getDet().catch(() => null);
   try {
-    stream = await navigator.mediaDevices.getUserMedia({ audio: false, video: { facingMode: { ideal: 'environment' }, width: { ideal: 1920 }, height: { ideal: 1080 } } });
-    if (!scanning) return stopScan();
-    stream.getVideoTracks()[0].applyConstraints({ advanced: [{ focusMode: 'continuous' }] }).catch(() => {});
-    $('video').srcObject = stream; await $('video').play();
+    const s = await navigator.mediaDevices.getUserMedia({ audio: false, video: { facingMode: { ideal: 'environment' }, width: { ideal: 1920 }, height: { ideal: 1080 } } });
+    if (!alive()) return s.getTracks().forEach(t => t.stop());
+    stream = s;
+    s.getVideoTracks()[0].applyConstraints({ advanced: [{ focusMode: 'continuous' }] }).catch(() => {});
+    $('video').srcObject = s; await $('video').play();
   } catch (err) {
-    $('scanMsg').textContent = err.name === 'NotAllowedError' ? 'Caméra refusée : autorise-la dans les réglages du navigateur, ou tape le code.'
+    if (alive()) $('scanMsg').textContent = err.name === 'NotAllowedError' ? 'Caméra refusée : autorise-la dans les réglages du navigateur, ou tape le code.'
       : err.name === 'NotFoundError' ? 'Aucune caméra trouvée : tape le code.' : `Caméra indisponible (${err.name || err}) : tape le code.`;
     return;
   }
   const det = await detTry;
+  if (!alive()) return;
   if (!det) { $('scanMsg').textContent = 'Lecteur indisponible (pas de réseau ?) : tape le code.'; return; }
   // Une image à la fois, réduite à 1280 px : rapide, et pas de file d'attente qui gèle le téléphone.
   const v = $('video'), c = document.createElement('canvas'), x = c.getContext('2d', { willReadFrequently: true });
-  while (scanning) {
+  while (alive()) {
     if (v.readyState >= 2 && v.videoWidth) {
       const k = Math.min(1, 1280 / v.videoWidth);
       c.width = v.videoWidth * k; c.height = v.videoHeight * k;
       x.drawImage(v, 0, 0, c.width, c.height);
       const [r] = await det.detect(c).catch(() => []);
-      if (r && scanning) { stopScan(); navigator.vibrate?.(80); return lookup(r.rawValue); }
+      if (r && alive()) { stopScan(); navigator.vibrate?.(80); return lookup(r.rawValue); }
     }
     await new Promise(r => setTimeout(r, 120));
   }
@@ -466,9 +568,10 @@ let ocr;
 $('photo').onchange = async e => {
   const file = e.target.files[0]; e.target.value = ''; if (!file) return;
   $('hint').textContent = "Lecture de l'étiquette… (le 1er essai télécharge ~10 Mo)";
+  let code = null;
   try {
     const img = await createImageBitmap(file);
-    const [code] = await getDet().then(d => d.detect(img)).catch(() => []);
+    [code] = await getDet().then(d => d.detect(img)).catch(() => []);
     if (code) await lookup(code.rawValue);
     ocr ??= import('https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.esm.min.js')
       .then(T => (T.default ?? T).createWorker('fra'));
@@ -487,21 +590,25 @@ $('photo').onchange = async e => {
       if (!code) $('hint').textContent = 'Rien trouvé : cadre bien le prix ou le code-barres et réessaie (ou tape-le).';
       return;
     }
-    $('price').value = v;
+    setNum($('price'), v);
     $('hint').textContent = `Prix lu sur l'étiquette : ${eur(v)} — vérifie avant d'ajouter.`;
     $($('name').value ? 'qty' : 'name').focus();
   } catch (err) {
     ocr = null;
-    $('hint').textContent = `Lecture impossible (${err.message || err}).`;
+    if (!code) $('hint').textContent = `Lecture impossible (${err.message || err}).`;
   }
 };
 
 // --- Sauvegarde / restauration (fichier JSON)
-$('exportBtn').onclick = () => {
+$('exportBtn').onclick = async () => {
   const data = { app: 'panio', v: 1, date: new Date().toISOString(), items, history, prices, promos, budget: $('budget').value };
+  const file = new File([JSON.stringify(data)], `panio-${new Date().toISOString().slice(0, 10)}.json`, { type: 'application/json' });
+  // Sur téléphone : feuille de partage ("Enregistrer dans Fichiers", Drive…). Sinon : téléchargement.
+  if (navigator.canShare?.({ files: [file] })) {
+    try { await navigator.share({ files: [file], title: 'Sauvegarde Panio' }); return; } catch (err) { if (err.name === 'AbortError') return; }
+  }
   const a = document.createElement('a');
-  a.href = URL.createObjectURL(new Blob([JSON.stringify(data)], { type: 'application/json' }));
-  a.download = `panio-${new Date().toISOString().slice(0, 10)}.json`;
+  a.href = URL.createObjectURL(file); a.download = file.name;
   a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 1000);
 };
 $('importFile').onchange = async e => {
@@ -509,14 +616,14 @@ $('importFile').onchange = async e => {
   let d;
   try { d = JSON.parse(await file.text()); } catch { return alert("Ce fichier n'est pas une sauvegarde Panio."); }
   const okItem = i => i && typeof i.name === 'string' && typeof i.qty === 'number' && (i.price == null || typeof i.price === 'number');
-  if (d?.app !== 'panio' || !Array.isArray(d.items) || !Array.isArray(d.history) || typeof d.prices !== 'object' || !d.items.every(okItem)
-      || !d.history.every(t => Array.isArray(t.items) && t.items.every(okItem))) return alert("Ce fichier n'est pas une sauvegarde Panio valide.");
+  if (d?.app !== 'panio' || !Array.isArray(d.items) || !Array.isArray(d.history) || !d.prices || typeof d.prices !== 'object' || !d.items.every(okItem)
+      || !d.history.every(t => t && typeof t.total === 'number' && Array.isArray(t.items) && t.items.every(okItem))) return alert("Ce fichier n'est pas une sauvegarde Panio valide.");
   if (!confirm(`Restaurer la sauvegarde du ${new Date(d.date).toLocaleDateString('fr-FR')} ? Tes données actuelles seront remplacées.`)) return;
-  items = d.items; history = d.history; prices = d.prices || {};
-  if (Array.isArray(d.promos) && d.promos.every(v => typeof v === 'string')) { promos = d.promos; renderPromos(); }
+  items = d.items; history = d.history; prices = d.prices;
+  if (Array.isArray(d.promos) && d.promos.every(v => typeof v === 'string')) promos = d.promos;
   localStorage.setItem('panio.prices', JSON.stringify(prices));
-  $('budget').value = d.budget || ''; localStorage.setItem('panio.budget', $('budget').value);
-  resetForm(); save(); renderHistory(); $('settings').close(); alert('Sauvegarde restaurée.');
+  $('budget').value = typeof d.budget === 'string' ? d.budget : ''; localStorage.setItem('panio.budget', $('budget').value);
+  resetForm(); renderPromos(); save(); renderHistory(); $('settings').close(); toast('Sauvegarde restaurée');
 };
 
 // --- Réglages : promos personnalisées
@@ -527,30 +634,35 @@ function renderPromos() {
   $('promo').value = promos.includes(cur) ? cur : '';
   $('promoList').innerHTML = promos.length ? promos.map((v, k) => `<span class="chip">${esc(promoLabel(v))}<button data-pdel="${k}" aria-label="Supprimer ${esc(promoLabel(v))}">✕</button></span>`).join('')
     : '<span class="hint">Aucune promo : ajoute la tienne ci-dessous.</span>';
+  syncMore();
 }
 const P_HINTS = { pct: ['X = % de remise'], '2e': ['X = % de remise sur le 2e'], free: ['X = nombre à acheter'], lot: ['X = nombre', 'Y = prix du lot'], off: ['X = € de remise par article'] };
 function syncPType() {
-  const t = $('pType').value; $('pB').hidden = t !== 'lot'; $('pB').required = t === 'lot';
+  const t = $('pType').value; $('pB').hidden = t !== 'lot';
   $('pA').placeholder = t === 'off' ? 'X €' : t === 'pct' || t === '2e' ? 'X %' : 'X';
   $('pHint').textContent = P_HINTS[t].join(' · ');
 }
 $('pType').onchange = syncPType;
 $('promoF').onsubmit = e => {
   e.preventDefault();
-  const t = $('pType').value, a = parseFloat($('pA').value), b = parseFloat($('pB').value);
+  const t = $('pType').value, a = toNum($('pA').value), b = toNum($('pB').value);
   const ok = t === 'pct' ? a > 0 && a < 100 : t === '2e' ? a > 0 && a <= 100 : t === 'free' ? Number.isInteger(a) && a >= 1 && a <= 20
     : t === 'lot' ? Number.isInteger(a) && a >= 2 && a <= 50 && b > 0 : a > 0;
   if (!ok) { $('pHint').textContent = 'Valeur impossible : ' + P_HINTS[t].join(' · '); return; }
   const v = t === 'lot' ? `lot:${a}:${b}` : `${t}:${a}`;
   if (!promos.includes(v)) promos.push(v);
-  $('promoF').reset(); syncPType(); renderPromos();
+  $('pA').value = $('pB').value = ''; renderPromos();
   $('pHint').textContent = `Ajoutée : ${promoLabel(v)}`;
 };
 $('promoList').onclick = e => { const b = e.target.closest('[data-pdel]'); if (b) { promos.splice(+b.dataset.pdel, 1); renderPromos(); } };
 $('promoReset').onclick = () => { if (confirm('Remettre les promos par défaut ?')) { promos = [...DEFAULT_PROMOS]; renderPromos(); } };
 $('gearBtn').onclick = () => $('settings').showModal();
 $('closeSettings').onclick = () => $('settings').close();
-$('settings').onclick = e => { if (e.target === $('settings')) $('settings').close(); }; // toucher à côté ferme
+// Toucher le fond sombre ferme (pas la marge intérieure de la fenêtre).
+$('settings').onclick = e => {
+  const r = $('settings').getBoundingClientRect();
+  if (e.target === $('settings') && (e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom)) $('settings').close();
+};
 $('wipeBtn').onclick = () => {
   if (!confirm('Tout effacer : liste, historique, prix retenus et promos ? Impossible à annuler.')) return;
   ['panio.items', 'panio.history', 'panio.prices', 'panio.promos', 'panio.budget'].forEach(k => localStorage.removeItem(k));
@@ -559,7 +671,12 @@ $('wipeBtn').onclick = () => {
 };
 
 renderPromos(); syncPType(); syncUnit(); render(); renderHistory();
-if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js');
+if ('serviceWorker' in navigator) {
+  // Nouvelle version installée : on recharge une fois pour l'afficher tout de suite.
+  const hadController = !!navigator.serviceWorker.controller;
+  navigator.serviceWorker.addEventListener('controllerchange', () => { if (hadController) location.reload(); });
+  navigator.serviceWorker.register('sw.js');
+}
 </script>
 </body>
 </html>
