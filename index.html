@@ -466,8 +466,8 @@ addEventListener('scroll', () => {
 }, { passive: true });
 
 // --- Code-barres -> Open Food Facts (nom, format) + Open Prices (dernier prix connu)
-// Une base lente ne bloque pas les autres : 6 s maximum chacune.
-const getJSON = url => fetch(url, AbortSignal.timeout ? { signal: AbortSignal.timeout(6000) } : {}).then(r => r.json());
+// Une base lente ne bloque pas les autres : délai maximum par requête.
+const getJSON = (url, ms = 8000) => fetch(url, AbortSignal.timeout ? { signal: AbortSignal.timeout(ms) } : {}).then(r => r.json());
 // "frezzh peppermint" -> "Frezzh Peppermint" (seulement si tout est en minuscules ou en majuscules).
 const tidy = s => {
   s = (s || '').replace(/\s+/g, ' ').trim();
@@ -482,9 +482,13 @@ function productName(prod) {
   if (!nm) return desc && desc.length <= 50 ? desc + (brand ? ` – ${brand}` : '') : '';
   let out = nm;
   if (brand && !key(out).includes(key(brand))) out += ` – ${brand}`;
-  if (desc && desc.length <= 32 && !key(out).includes(key(desc))) out += ` · ${desc}`;
+  // Description ajoutée seulement si elle apporte des mots nouveaux (pas "Sucre roux… · Sucre roux de canne…").
+  const words = s => key(s).split(/[^\p{L}\d]+/u).filter(w => w.length > 2);
+  const dw = words(desc), seen = new Set(words(out));
+  if (desc && desc.length <= 32 && dw.filter(w => !seen.has(w)).length > dw.length / 2) out += ` · ${desc}`;
   return out;
 }
+console.assert(productName({ product_name_fr: 'Sucre Roux en Morceau Pure Canne', brands: 'Marque Repère', generic_name_fr: 'Sucre roux de canne en morceau' }) === 'Sucre Roux en Morceau Pure Canne – Marque Repère', 'desc redondante');
 console.assert(productName({ product_name_fr: 'frezzh peppermint' }) === 'Frezzh Peppermint', 'productName');
 console.assert(productName({ product_name: 'Nutella', brands: 'Ferrero,Nutella', generic_name_fr: 'Pâte à tartiner aux noisettes et au cacao' }) === 'Nutella – Ferrero', 'desc trop longue');
 console.assert(productName({ product_name: 'Hollywood', brands: 'Hollywood', categories: 'Confiseries, Chewing-gums', categories_lc: 'fr' }) === 'Hollywood · Chewing-gums', 'catégorie');
@@ -492,6 +496,12 @@ console.assert(productName({ product_name: 'Hollywood', brands: 'Hollywood', cat
 // Retourne 'mine' (ton nom retenu), 'db' (nom d'une base) ou false. Le prix indicatif arrive ensuite, sans bloquer.
 async function lookup(code) {
   const run = ++lookupId;
+  // Nouveau produit : on repart d'un formulaire vide (sinon le nom/prix du scan précédent restait).
+  // Sauf en modification d'un article : on garde ce qui est en cours.
+  if (editing == null) {
+    $('name').value = $('price').value = ''; $('qty').value = '1'; $('unit').value = 'u'; $('promo').value = '';
+    setSize(''); syncUnit();
+  }
   scannedCode = code;
   const mine = prices['#' + code];
   if (mine) {
@@ -503,22 +513,27 @@ async function lookup(code) {
   const F = 'product_name,product_name_fr,product_name_en,generic_name_fr,brands,quantity,categories,categories_lc';
   const dbs = ['world.openfoodfacts.org', 'world.openbeautyfacts.org', 'world.openproductsfacts.org', 'world.openpetfoodfacts.org']
     .map(h => getJSON(`https://${h}/api/v2/product/${code}.json?fields=${F}`));
-  // La base des prix peut mettre ~10 s : le nom s'affiche d'abord, le prix indicatif suit s'il arrive.
-  const priceP = getJSON(`https://prices.openfoodfacts.org/api/v1/prices?product_code=${code}&order_by=-date&size=1`).catch(() => null);
+  // La base des prix peut mettre 10 s ou plus : le nom s'affiche d'abord, le prix indicatif suit s'il arrive.
+  const priceP = getJSON(`https://prices.openfoodfacts.org/api/v1/prices?product_code=${code}&order_by=-date&size=10`, 20000).catch(() => null);
   const ps = await Promise.allSettled(dbs);
   if (run !== lookupId) return false; // l'article a été ajouté ou un autre scan a suivi : on n'écrase rien
   const prods = ps.map(p => p.value?.status === 1 ? p.value.product : null).filter(Boolean);
   const named = prods.map(productName), i = named.findIndex(Boolean), nm = named[i] || '', prod = prods[i] || prods[0];
-  $('name').value = nm || $('name').value || `Article ${code}`;
+  if (nm) $('name').value = nm;
   if (prod?.quantity) { $('unit').value = 'u'; syncUnit(); setSize(prod.quantity); }
-  $('hint').textContent = nm ? 'Produit trouvé, entre le prix affiché en rayon (ou 📸 l\'étiquette).'
-    : ps.every(p => p.status === 'rejected') ? 'Pas de réseau : entre le nom et le prix.' : 'Produit inconnu des bases : 📸 l\'étiquette ou donne-lui un nom, il sera retenu.';
-  if (nm) $('price').focus(); else { $('name').select(); $('name').focus(); }
+  const offline = ps.every(p => p.status === 'rejected');
+  $('hint').textContent = nm ? `${nm} · recherche d'un prix…`
+    : offline ? 'Pas de réseau : entre le nom et le prix.' : `Produit inconnu des bases (code ${code}) : 📸 l'étiquette ou donne-lui un nom, il sera retenu. Recherche d'un prix…`;
+  if (nm || $('name').value) $('price').focus(); else $('name').focus();
   priceP.then(j => {
-    const last = j?.items?.[0];
-    if (run !== lookupId || last?.currency !== 'EUR' || $('price').value) return; // ne remplace pas un prix déjà tapé
-    setNum($('price'), last.price);
-    $('hint').textContent = `Prix indicatif (relevé le ${new Date(last.date).toLocaleDateString('fr-FR')}) — vérifie l'étiquette en rayon.`;
+    if (run !== lookupId) return;
+    const last = j?.items?.find(p => p.currency === 'EUR');
+    if (last && !$('price').value) { // ne remplace pas un prix déjà tapé
+      setNum($('price'), last.price);
+      $('hint').textContent = `Prix indicatif ${eur(last.price)} (relevé le ${new Date(last.date).toLocaleDateString('fr-FR')}) — vérifie l'étiquette en rayon.`;
+    } else if (!last && /recherche d'un prix…$/i.test($('hint').textContent)) {
+      $('hint').textContent = (nm ? `${nm} : ` : '') + (j ? 'aucun prix connu pour ce produit' : 'base des prix injoignable') + " — entre le prix du rayon ou 📸 l'étiquette.";
+    }
   });
   return nm ? 'db' : false;
 }
