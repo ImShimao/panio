@@ -15,8 +15,10 @@
   body { margin:0; font-family:system-ui,-apple-system,sans-serif; background:var(--bg); color:var(--txt); }
   header { position:sticky; top:0; z-index:5; background:var(--g); color:#fff; padding:12px 16px 14px; }
   .brand { display:flex; align-items:center; gap:8px; font-weight:700; font-size:18px; }
+  .gear { margin-left:auto; background:rgba(255,255,255,.18); padding:6px 10px; font-size:18px; line-height:1; }
   .brand img { width:28px; height:28px; border-radius:7px; background:#fff; }
-  .total { font-size:44px; font-weight:800; margin:6px 0 2px; font-variant-numeric:tabular-nums; }
+  .tlabel { font-size:13px; opacity:.85; margin-top:8px; text-transform:uppercase; letter-spacing:.06em; }
+  .total { font-size:44px; font-weight:800; margin:0 0 2px; font-variant-numeric:tabular-nums; }
   .sub { font-size:14px; opacity:.9; display:flex; align-items:center; gap:8px; flex-wrap:wrap; }
   .sub input { width:80px; padding:4px 6px; border:0; border-radius:6px; font-size:14px; }
   .bar { height:6px; background:rgba(255,255,255,.3); border-radius:3px; margin-top:8px; overflow:hidden; }
@@ -28,7 +30,7 @@
   form label { font-size:12px; color:var(--mut); display:flex; flex-direction:column; gap:3px; }
   form .full { grid-column:1/-1; }
   input, select { font:inherit; padding:10px; border:1px solid #d1d5db; border-radius:9px; width:100%; background:#fff; color:inherit; }
-  .qtyrow { display:flex; gap:6px; } .qtyrow select { width:auto; }
+  .qtyrow { display:flex; gap:6px; } .qtyrow input { flex:1; min-width:56px; } .qtyrow select { width:auto; max-width:55%; padding:10px 6px; }
   button { font:inherit; border:0; border-radius:10px; padding:11px; cursor:pointer; }
   .primary { background:var(--g); color:#fff; font-weight:600; }
   .ghost { background:#ecfdf3; color:var(--g); font-weight:600; }
@@ -59,8 +61,21 @@
   .trip ul { margin:8px 0; font-size:14px; color:var(--mut); }
   .trip li { display:flex; justify-content:space-between; background:none; box-shadow:none; padding:2px 0; margin:0; border:0; }
   .trip .row { display:flex; gap:8px; } .trip .row button { flex:1; padding:8px; }
-  .tools { display:flex; gap:8px; margin:18px 0 30px; }
-  .tools > * { flex:1; font-size:14px; padding:9px !important; }
+  .tools { display:flex; gap:8px; margin:8px 0; }
+  .sheet { width:min(94vw,520px); max-height:88vh; padding:0 16px 16px; }
+  .sheet::backdrop, #scan::backdrop { background:rgba(0,0,0,.4); }
+  .shead { position:sticky; top:0; background:#fff; display:flex; justify-content:space-between; align-items:center; padding:14px 0 10px; font-size:18px; }
+  .shead button { padding:8px 12px; }
+  .sheet h3 { font-size:15px; margin:14px 0 8px; }
+  .sheet section + section { border-top:1px solid #e5e7eb; margin-top:12px; }
+  .chips { display:flex; flex-wrap:wrap; gap:6px; }
+  .chip { display:inline-flex; align-items:center; gap:2px; background:#fef3c7; color:#92400e; border-radius:999px; padding:4px 4px 4px 10px; font-size:14px; font-weight:600; }
+  .chip button { background:none; color:inherit; padding:2px 6px; font-size:13px; }
+  .padd { display:flex; gap:6px; margin-top:10px; }
+  .padd select { flex:1.4; } .padd input { flex:1; min-width:0; } .padd button { padding:10px 12px; }
+  .link { background:none; color:var(--mut); padding:8px 0; font-size:14px; text-decoration:underline; }
+  .link.danger { color:var(--red); }
+  .tools > * { flex:1; font-size:14px !important; padding:9px !important; }
   dialog { border:0; border-radius:16px; padding:0; width:min(92vw,480px); }
   .cam { position:relative; background:#000; }
   .cam video { width:100%; display:block; aspect-ratio:3/4; object-fit:cover; }
@@ -72,7 +87,8 @@
 </head>
 <body>
 <header id="hdr">
-  <div class="brand"><img src="logo.svg" alt="">Panio</div>
+  <div class="brand"><img src="logo.svg" alt="">Panio<button class="gear" id="gearBtn" aria-label="Réglages">⚙️</button></div>
+  <div class="tlabel">Prix total</div>
   <div class="total" id="total" aria-live="polite">0,00 €</div>
   <div class="sub">
     <span id="count">0 article</span> ·
@@ -84,23 +100,18 @@
 
 <main>
   <form id="f" autocomplete="off">
-    <label class="full">Article <input id="name" list="known" required placeholder="ex : Pâtes 500 g"><datalist id="known"></datalist></label>
+    <label class="full">Article <input id="name" list="known" required placeholder="ex : Pâtes"><datalist id="known"></datalist></label>
     <label><span id="priceLbl">Prix (€)</span> <input id="price" type="number" inputmode="decimal" min="0" step="0.01" placeholder="1,25"></label>
     <label>Quantité
       <span class="qtyrow"><input id="qty" type="number" inputmode="decimal" min="0.001" step="any" value="1" required>
-        <select id="unit" aria-label="Unité"><option value="u">pièce</option><option value="kg">kg</option><option value="g">g</option></select></span>
+        <select id="unit" aria-label="Unité"><option value="u">pièce(s)</option><option value="kg">kg (au poids)</option></select></span>
+    </label>
+    <label class="full" id="sizeRow">Format du paquet (optionnel)
+      <span class="qtyrow"><input id="sizeN" type="number" inputmode="decimal" min="0" step="any" placeholder="ex : 500">
+        <select id="sizeU" aria-label="Unité du format"><option>g</option><option>kg</option><option>ml</option><option>cl</option><option>L</option></select></span>
     </label>
     <label class="full">Promo
-      <select id="promo">
-        <option value="">Aucune</option>
-        <option value="pct:20">-20 %</option>
-        <option value="pct:30">-30 %</option>
-        <option value="pct:50">-50 %</option>
-        <option value="2e:50">2e à -50 %</option>
-        <option value="2e:70">2e à -70 %</option>
-        <option value="free:1">1 acheté = 1 offert</option>
-        <option value="free:2">2 achetés = 1 offert</option>
-      </select>
+      <select id="promo"></select>
     </label>
     <button type="button" class="ghost" id="scanBtn">📷 Scanner</button>
     <label class="ghost">📸 Photo étiquette<input type="file" id="photo" accept="image/*" capture="environment" hidden></label>
@@ -115,11 +126,38 @@
   <button class="primary finish" id="finish" hidden>✅ Terminer les courses</button>
   <button class="clear" id="clear" hidden>Vider la liste</button>
   <details id="histBox" hidden><summary>🕘 Historique</summary><div id="hist"></div></details>
-  <div class="tools">
-    <button class="ghost" id="exportBtn">💾 Sauvegarder</button>
-    <label class="ghost">📂 Restaurer<input type="file" id="importFile" accept="application/json,.json" hidden></label>
-  </div>
 </main>
+
+<dialog id="settings" class="sheet">
+  <div class="shead"><b>Réglages</b><button class="ghost" id="closeSettings">Fermer</button></div>
+  <section>
+    <h3>🏷️ Mes promos</h3>
+    <div id="promoList" class="chips"></div>
+    <form id="promoF" class="padd">
+      <select id="pType" aria-label="Type de promo">
+        <option value="pct">-X %</option>
+        <option value="2e">2e à -X %</option>
+        <option value="free">X achetés = 1 offert</option>
+        <option value="lot">X pour Y €</option>
+        <option value="off">-X € par article</option>
+      </select>
+      <input id="pA" type="number" inputmode="decimal" min="0" step="any" placeholder="X" required aria-label="X">
+      <input id="pB" type="number" inputmode="decimal" min="0" step="any" placeholder="Y €" aria-label="Y en euros" hidden>
+      <button class="primary">Ajouter</button>
+    </form>
+    <div class="hint" id="pHint"></div>
+    <button class="link" id="promoReset">Rétablir les promos par défaut</button>
+  </section>
+  <section>
+    <h3>💾 Mes données</h3>
+    <p class="hint">Tout reste sur ce téléphone. Sauvegarde dans un fichier pour changer d'appareil sans rien perdre.</p>
+    <div class="tools">
+      <button class="ghost" id="exportBtn">💾 Sauvegarder</button>
+      <label class="ghost">📂 Restaurer<input type="file" id="importFile" accept="application/json,.json" hidden></label>
+    </div>
+    <button class="link danger" id="wipeBtn">Tout effacer (liste, historique, prix)</button>
+  </section>
+</dialog>
 
 <dialog id="scan">
   <div class="cam"><video id="video" playsinline muted autoplay></video></div>
@@ -137,7 +175,14 @@ const eur = n => n.toLocaleString('fr-FR', { style: 'currency', currency: 'EUR' 
 const num = n => (+n.toFixed(3)).toLocaleString('fr-FR');
 const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const key = n => n.trim().toLowerCase();
-const PROMOS = Object.fromEntries([...$('promo').options].map(o => [o.value, o.text]));
+const DEFAULT_PROMOS = Object.freeze(['pct:20', 'pct:30', 'pct:50', '2e:50', '2e:70', 'free:1', 'free:2', 'lot:3:5']);
+const fmtN = n => (+n).toLocaleString('fr-FR');
+function promoLabel(v) {
+  const [t, a, b] = (v || '').split(':');
+  return t === 'pct' ? `-${fmtN(a)} %` : t === '2e' ? `2e à -${fmtN(a)} %`
+    : t === 'free' ? (+a === 1 ? '1 acheté = 1 offert' : `${a} achetés = 1 offert`)
+    : t === 'lot' ? `${a} pour ${eur(+b)}` : t === 'off' ? `-${eur(+a)} par article` : v;
+}
 const isWeight = i => i.unit === 'kg' || i.unit === 'g';
 
 // Prix d'une ligne, promo comprise. Prix au kg si l'unité est kg ou g.
@@ -148,13 +193,15 @@ function lineTotal(i) {
   if (type === 'pct') t *= 1 - N / 100;
   else if (!isWeight(i) && type === '2e') t -= p * N / 100 * Math.floor(q / 2);
   else if (!isWeight(i) && type === 'free') t = p * (q - Math.floor(q / (N + 1)));
+  else if (!isWeight(i) && type === 'lot') t = Math.floor(q / N) * +(i.promo.split(':')[2]) + (q % N) * p;
+  else if (!isWeight(i) && type === 'off') t = Math.max(0, p - N) * q;
   return Math.round(t * 100) / 100;
 }
 // Somme en centimes : pas de dérive 0.1 + 0.2.
 const totalOf = list => list.reduce((s, i) => s + Math.round(lineTotal(i) * 100), 0) / 100;
 // Prix au kg / L lu dans le nom : "Pâtes 500 g", "Lait 6 x 1 L"…
 function perUnit(i) {
-  const m = !isWeight(i) && i.price != null && i.name.match(/(?:(\d+)\s?[x×]\s?)?(\d+(?:[.,]\d+)?)\s?(kg|g|cl|ml|l)\b/i);
+  const m = !isWeight(i) && i.price != null && (i.size || i.name).match(/(?:(\d+)\s?[x×]\s?)?(\d+(?:[.,]\d+)?)\s?(kg|g|cl|ml|l)\b/i);
   if (!m) return '';
   const u = m[3].toLowerCase(), amount = (+m[1] || 1) * parseFloat(m[2].replace(',', '.')) / { kg: 1, g: 1000, l: 1, cl: 100, ml: 1000 }[u];
   return amount > 0 ? `${eur(i.price / amount)}/${u === 'kg' || u === 'g' ? 'kg' : 'L'}` : '';
@@ -167,19 +214,26 @@ console.assert(lineTotal({ price: 10, qty: 1, promo: 'pct:30' }) === 7, '-30%');
 console.assert(lineTotal({ price: 3.98, qty: 500, unit: 'g' }) === 1.99, 'grammes');
 console.assert(lineTotal({ price: 2, qty: 1.5, unit: 'kg', promo: 'free:1' }) === 3, 'pas de lot au poids');
 console.assert(lineTotal({ price: null, qty: 2 }) === 0, 'à prendre');
+console.assert(lineTotal({ price: 2, qty: 4, promo: 'lot:3:5' }) === 7, '3 pour 5 €');
+console.assert(lineTotal({ price: 2.5, qty: 2, promo: 'off:1' }) === 3, '-1 € / article');
+console.assert(promoLabel('lot:3:5') === `3 pour ${eur(5)}`, 'label lot');
 console.assert(perUnit({ name: 'Pâtes 500 g', price: 0.9 }) === eur(1.8) + '/kg', '€/kg');
 console.assert(perUnit({ name: 'Lait 6 x 1 L', price: 6 }) === eur(1) + '/L', '€/L lot');
+console.assert(perUnit({ name: 'Riz', size: '2 kg', price: 3 }) === eur(1.5) + '/kg', '€/kg format');
+const SIZE = /(?:(\d+)\s?[x×]\s?)?(\d+(?:[.,]\d+)?)\s?(kg|g|cl|ml|l)\b/i;
+const showSize = s => s ? s.replace('.', ',') : '';
 
 const load = (k, d) => { try { return JSON.parse(localStorage.getItem(k)) ?? d; } catch { return d; } };
 let items = load('panio.items', []);       // price null = "à prendre"
 let history = load('panio.history', []);
 let prices = load('panio.prices', {});     // dernier prix payé, par nom et par "#code"
+let promos = load('panio.promos', [...DEFAULT_PROMOS]);
 let scannedCode = null, editing = null;
 $('budget').value = localStorage.getItem('panio.budget') || '';
 
 function save() { localStorage.setItem('panio.items', JSON.stringify(items)); render(); }
 function remember(i) {
-  const v = { name: i.name, price: i.price, code: i.code, unit: i.unit };
+  const v = { name: i.name, price: i.price, code: i.code, unit: i.unit, size: i.size };
   prices[key(i.name)] = v; if (i.code) prices['#' + i.code] = v;
   localStorage.setItem('panio.prices', JSON.stringify(prices));
 }
@@ -203,14 +257,14 @@ function render() {
   $('todoHead').textContent = `📝 À prendre (${todo.length})` + (est ? ` · ≈ ${eur(est)}` : '');
   $('todo').innerHTML = items.map((i, k) => i.price != null ? '' : `
     <li class="todo">
-      <div class="n"><b>${esc(i.name)}</b><small>${qtyText(i)}${estimate(i) ? ` · ≈ ${eur(estimate(i))}` : ''}</small></div>
+      <div class="n"><b>${esc(i.name)}</b><small>${qtyText(i)}${i.size ? ` × ${showSize(i.size)}` : ''}${estimate(i) ? ` · ≈ ${eur(estimate(i))}` : ''}</small></div>
       <button class="ghost take" data-edit="${k}">Mettre le prix</button>
       <button class="del" data-del="${k}" aria-label="Supprimer">✕</button>
     </li>`).join('');
 
   $('list').innerHTML = cart.length ? items.map((i, k) => i.price == null ? '' : `
     <li>
-      <div class="n"><b>${esc(i.name)}</b><small><button class="edit" data-edit="${k}" aria-label="Modifier">${eur(i.price)}${isWeight(i) ? '/kg' : ''} ✎</button>${perUnit(i) ? ` · ${perUnit(i)}` : ''} ${i.promo ? `<span class="badge">${esc(PROMOS[i.promo] || i.promo)}</span>` : ''}</small></div>
+      <div class="n"><b>${esc(i.name)}</b><small><button class="edit" data-edit="${k}" aria-label="Modifier">${eur(i.price)}${isWeight(i) ? '/kg' : ''} ✎</button>${i.size ? ` · ${showSize(i.size)}` : ''}${perUnit(i) ? ` · ${perUnit(i)}` : ''} ${i.promo ? `<span class="badge">${esc(promoLabel(i.promo))}</span>` : ''}</small></div>
       <div class="q">${isWeight(i) ? `<span>${qtyText(i)}</span>` : `<button data-k="${k}" data-d="-1" aria-label="Moins">−</button><span>${num(i.qty)}</span><button data-k="${k}" data-d="1" aria-label="Plus">+</button>`}</div>
       <div class="lt">${i.promo && lineTotal({ ...i, promo: '' }) !== lineTotal(i) ? `<s>${eur(lineTotal({ ...i, promo: '' }))}</s>` : ''}${eur(lineTotal(i))}</div>
       <button class="del" data-del="${k}" aria-label="Supprimer">✕</button>
@@ -222,7 +276,7 @@ function renderHistory() {
   $('histBox').hidden = !history.length;
   $('hist').innerHTML = history.map((t, k) => `
     <details class="trip"><summary><span>${new Date(t.date).toLocaleDateString('fr-FR', { weekday: 'short', day: 'numeric', month: 'short' })} · ${t.items.length} art.</span><b>${eur(t.total)}</b></summary>
-      <ul>${t.items.map(i => `<li><span>${esc(i.name)} × ${qtyText(i)}</span><span>${eur(lineTotal(i))}</span></li>`).join('')}</ul>
+      <ul>${t.items.map(i => `<li><span>${esc(i.name)}${i.size ? ` ${showSize(i.size)}` : ''} × ${qtyText(i)}</span><span>${eur(lineTotal(i))}</span></li>`).join('')}</ul>
       <div class="row"><button class="ghost" data-reuse="${k}">Refaire cette liste</button><button class="clear" data-hdel="${k}">Supprimer</button></div>
     </details>`).join('');
   $('known').innerHTML = Object.entries(prices).filter(([k]) => k[0] !== '#').map(([, v]) => `<option value="${esc(v.name)}">`).join('');
@@ -231,8 +285,15 @@ function renderHistory() {
 // --- Formulaire
 function syncUnit() {
   const w = $('unit').value !== 'u';
-  $('priceLbl').textContent = w ? 'Prix (€/kg)' : 'Prix (€)';
+  $('priceLbl').textContent = w ? 'Prix au kilo (€/kg)' : "Prix d'une pièce (€)";
+  $('sizeRow').hidden = w;
 }
+function setSize(str) {
+  const m = str && str.match(SIZE);
+  $('sizeN').value = m ? (+m[1] || 1) * parseFloat(m[2].replace(',', '.')) : '';
+  $('sizeU').value = m ? (m[3].toLowerCase() === 'l' ? 'L' : m[3].toLowerCase()) : 'g';
+}
+console.assert(SIZE.test('400 g e') && !SIZE.test('Nutella'), 'SIZE');
 function resetForm() {
   $('f').reset(); $('qty').value = 1; syncUnit();
   editing = null; scannedCode = null; $('f').classList.remove('editing'); $('addBtn').textContent = 'Ajouter';
@@ -243,6 +304,8 @@ function readForm(withPrice) {
   if (!(qty > 0)) { $('qty').focus(); return null; }
   if (withPrice && !(price >= 0)) { $('hint').textContent = 'Entre le prix (ou utilise « À prendre »).'; $('price').focus(); return null; }
   const it = { name, qty, unit: $('unit').value, promo: $('promo').value, price: withPrice ? price : null };
+  const sn = parseFloat($('sizeN').value);
+  if (it.unit === 'u' && sn > 0) it.size = `${+sn} ${$('sizeU').value}`;
   const code = scannedCode ?? (editing != null ? items[editing].code : null);
   if (code) it.code = code;
   return it;
@@ -264,13 +327,15 @@ $('unit').onchange = syncUnit;
 $('name').oninput = () => {
   const k = prices[key($('name').value)];
   if (k && !$('price').value && editing == null) {
-    $('price').value = k.price; if (k.unit) { $('unit').value = k.unit; syncUnit(); }
+    $('price').value = k.price; if (k.unit) { $('unit').value = k.unit; syncUnit(); } if (k.size) setSize(k.size);
     $('hint').textContent = `Dernier prix payé : ${eur(k.price)}`;
   }
 };
 function edit(k) {
   const i = items[k]; editing = k;
-  $('name').value = i.name; $('qty').value = i.qty; $('unit').value = i.unit || 'u'; $('promo').value = i.promo || '';
+  const g = i.unit === 'g'; // ancien format en grammes -> kg
+  $('name').value = i.name; $('qty').value = g ? i.qty / 1000 : i.qty; $('unit').value = g ? 'kg' : i.unit || 'u'; $('promo').value = i.promo || '';
+  setSize(i.size);
   $('price').value = i.price ?? prices[key(i.name)]?.price ?? ''; syncUnit();
   $('f').classList.add('editing'); $('addBtn').textContent = i.price == null ? 'Dans le panier' : 'Enregistrer';
   $('hint').textContent = i.price == null && prices[key(i.name)] ? `Dernier prix payé : ${eur(prices[key(i.name)].price)}` : '';
@@ -298,7 +363,7 @@ $('hist').onclick = e => {
   if (b.dataset.reuse) {
     if (items.length && !confirm('Remplacer la liste en cours ?')) return;
     // Recharge en "à prendre" : tu mets le prix du jour en rayon.
-    items = history[+b.dataset.reuse].items.map(({ name, qty, unit, code }) => ({ name, qty, unit, code, price: null }));
+    items = history[+b.dataset.reuse].items.map(({ name, qty, unit, code, size }) => ({ name, qty, unit, code, size, price: null }));
     resetForm(); save(); scrollTo({ top: 0, behavior: 'smooth' });
   } else if (confirm("Supprimer ces courses de l'historique ?")) { history.splice(+b.dataset.hdel, 1); renderHistory(); }
 };
@@ -308,7 +373,7 @@ async function lookup(code) {
   scannedCode = code;
   const mine = prices['#' + code];
   if (mine) {
-    $('name').value = mine.name; $('price').value = mine.price; if (mine.unit) $('unit').value = mine.unit; syncUnit();
+    $('name').value = mine.name; $('price').value = mine.price; if (mine.unit) $('unit').value = mine.unit; syncUnit(); setSize(mine.size);
     $('hint').textContent = `Déjà acheté : dernier prix payé ${eur(mine.price)}`; $('qty').focus(); return;
   }
   $('hint').textContent = `Code ${code} : recherche…`;
@@ -317,7 +382,8 @@ async function lookup(code) {
     fetch(`https://prices.openfoodfacts.org/api/v1/prices?product_code=${code}&order_by=-date&size=1`).then(r => r.json()),
   ]);
   const prod = p.value?.product, last = pr.value?.items?.[0];
-  $('name').value = prod?.product_name ? [prod.product_name, prod.brands?.split(',')[0], prod.quantity].filter(Boolean).join(' – ') : $('name').value || `Article ${code}`;
+  $('name').value = prod?.product_name ? [prod.product_name, prod.brands?.split(',')[0]].filter(Boolean).join(' – ') : $('name').value || `Article ${code}`;
+  if (prod?.quantity) { $('unit').value = 'u'; syncUnit(); setSize(prod.quantity); }
   if (last?.currency === 'EUR') $('price').value = last.price;
   $('hint').textContent = last?.currency === 'EUR'
     ? `Prix indicatif (relevé le ${new Date(last.date).toLocaleDateString('fr-FR')}) — vérifie l'étiquette en rayon.`
@@ -432,7 +498,7 @@ $('photo').onchange = async e => {
 
 // --- Sauvegarde / restauration (fichier JSON)
 $('exportBtn').onclick = () => {
-  const data = { app: 'panio', v: 1, date: new Date().toISOString(), items, history, prices, budget: $('budget').value };
+  const data = { app: 'panio', v: 1, date: new Date().toISOString(), items, history, prices, promos, budget: $('budget').value };
   const a = document.createElement('a');
   a.href = URL.createObjectURL(new Blob([JSON.stringify(data)], { type: 'application/json' }));
   a.download = `panio-${new Date().toISOString().slice(0, 10)}.json`;
@@ -447,12 +513,52 @@ $('importFile').onchange = async e => {
       || !d.history.every(t => Array.isArray(t.items) && t.items.every(okItem))) return alert("Ce fichier n'est pas une sauvegarde Panio valide.");
   if (!confirm(`Restaurer la sauvegarde du ${new Date(d.date).toLocaleDateString('fr-FR')} ? Tes données actuelles seront remplacées.`)) return;
   items = d.items; history = d.history; prices = d.prices || {};
+  if (Array.isArray(d.promos) && d.promos.every(v => typeof v === 'string')) { promos = d.promos; renderPromos(); }
   localStorage.setItem('panio.prices', JSON.stringify(prices));
   $('budget').value = d.budget || ''; localStorage.setItem('panio.budget', $('budget').value);
-  resetForm(); save(); renderHistory(); alert('Sauvegarde restaurée.');
+  resetForm(); save(); renderHistory(); $('settings').close(); alert('Sauvegarde restaurée.');
 };
 
-render(); renderHistory();
+// --- Réglages : promos personnalisées
+function renderPromos() {
+  localStorage.setItem('panio.promos', JSON.stringify(promos));
+  const cur = $('promo').value;
+  $('promo').innerHTML = '<option value="">Aucune</option>' + promos.map(v => `<option value="${esc(v)}">${esc(promoLabel(v))}</option>`).join('');
+  $('promo').value = promos.includes(cur) ? cur : '';
+  $('promoList').innerHTML = promos.length ? promos.map((v, k) => `<span class="chip">${esc(promoLabel(v))}<button data-pdel="${k}" aria-label="Supprimer ${esc(promoLabel(v))}">✕</button></span>`).join('')
+    : '<span class="hint">Aucune promo : ajoute la tienne ci-dessous.</span>';
+}
+const P_HINTS = { pct: ['X = % de remise'], '2e': ['X = % de remise sur le 2e'], free: ['X = nombre à acheter'], lot: ['X = nombre', 'Y = prix du lot'], off: ['X = € de remise par article'] };
+function syncPType() {
+  const t = $('pType').value; $('pB').hidden = t !== 'lot'; $('pB').required = t === 'lot';
+  $('pA').placeholder = t === 'off' ? 'X €' : t === 'pct' || t === '2e' ? 'X %' : 'X';
+  $('pHint').textContent = P_HINTS[t].join(' · ');
+}
+$('pType').onchange = syncPType;
+$('promoF').onsubmit = e => {
+  e.preventDefault();
+  const t = $('pType').value, a = parseFloat($('pA').value), b = parseFloat($('pB').value);
+  const ok = t === 'pct' ? a > 0 && a < 100 : t === '2e' ? a > 0 && a <= 100 : t === 'free' ? Number.isInteger(a) && a >= 1 && a <= 20
+    : t === 'lot' ? Number.isInteger(a) && a >= 2 && a <= 50 && b > 0 : a > 0;
+  if (!ok) { $('pHint').textContent = 'Valeur impossible : ' + P_HINTS[t].join(' · '); return; }
+  const v = t === 'lot' ? `lot:${a}:${b}` : `${t}:${a}`;
+  if (!promos.includes(v)) promos.push(v);
+  $('promoF').reset(); syncPType(); renderPromos();
+  $('pHint').textContent = `Ajoutée : ${promoLabel(v)}`;
+};
+$('promoList').onclick = e => { const b = e.target.closest('[data-pdel]'); if (b) { promos.splice(+b.dataset.pdel, 1); renderPromos(); } };
+$('promoReset').onclick = () => { if (confirm('Remettre les promos par défaut ?')) { promos = [...DEFAULT_PROMOS]; renderPromos(); } };
+$('gearBtn').onclick = () => $('settings').showModal();
+$('closeSettings').onclick = () => $('settings').close();
+$('settings').onclick = e => { if (e.target === $('settings')) $('settings').close(); }; // toucher à côté ferme
+$('wipeBtn').onclick = () => {
+  if (!confirm('Tout effacer : liste, historique, prix retenus et promos ? Impossible à annuler.')) return;
+  ['panio.items', 'panio.history', 'panio.prices', 'panio.promos', 'panio.budget'].forEach(k => localStorage.removeItem(k));
+  items = []; history = []; prices = {}; promos = [...DEFAULT_PROMOS]; $('budget').value = '';
+  resetForm(); save(); renderHistory(); renderPromos(); $('settings').close();
+};
+
+renderPromos(); syncPType(); syncUnit(); render(); renderHistory();
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js');
 </script>
 </body>
