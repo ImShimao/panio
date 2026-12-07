@@ -1,0 +1,15 @@
+{
+  "name": "Panio",
+  "short_name": "Panio",
+  "start_url": ".",
+  "display": "standalone",
+  "background_color": "#f6f7f6",
+  "theme_color": "#16a34a",
+  "description": "Le total de tes courses en direct.",
+  "lang": "fr",
+  "icons": [
+    { "src": "logo.svg", "sizes": "any", "type": "image/svg+xml" },
+    { "src": "icon-512.png", "sizes": "512x512", "type": "image/png" },
+    { "src": "icon-180.png", "sizes": "180x180", "type": "image/png" }
+  ]
+}

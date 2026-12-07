@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <rect width="512" height="512" rx="112" fill="#16a34a"/>
+  <!-- panier -->
+  <path d="M96 200h320l-34 196a32 32 0 0 1-32 27H162a32 32 0 0 1-32-27z" fill="#fff"/>
+  <path d="M176 200l48-96M336 200l-48-96" stroke="#fff" stroke-width="28" stroke-linecap="round" fill="none"/>
+  <!-- € -->
+  <text x="256" y="368" font-family="Arial, sans-serif" font-weight="700" font-size="150" text-anchor="middle" fill="#16a34a">€</text>
+</svg>

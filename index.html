@@ -1,0 +1,275 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Panio – le total de tes courses</title>
+<link rel="icon" href="logo.svg">
+<link rel="manifest" href="manifest.json">
+<link rel="apple-touch-icon" href="icon-180.png">
+<meta name="description" content="Panio : calcule le total de tes courses en direct. Code-barres, photo du prix, budget et historique. Gratuit, sans compte.">
+<meta name="theme-color" content="#16a34a">
+<style>
+  :root { --g:#16a34a; --bg:#f6f7f6; --card:#fff; --txt:#1a1a1a; --mut:#6b7280; --red:#dc2626; }
+  * { box-sizing:border-box; }
+  body { margin:0; font-family:system-ui,-apple-system,sans-serif; background:var(--bg); color:var(--txt); }
+  header { position:sticky; top:0; z-index:5; background:var(--g); color:#fff; padding:12px 16px 14px; }
+  .brand { display:flex; align-items:center; gap:8px; font-weight:700; font-size:18px; }
+  .brand img { width:28px; height:28px; border-radius:7px; background:#fff; }
+  .total { font-size:44px; font-weight:800; margin:6px 0 2px; font-variant-numeric:tabular-nums; }
+  .sub { font-size:14px; opacity:.9; display:flex; align-items:center; gap:8px; flex-wrap:wrap; }
+  .sub input { width:80px; padding:4px 6px; border:0; border-radius:6px; font-size:14px; }
+  .bar { height:6px; background:rgba(255,255,255,.3); border-radius:3px; margin-top:8px; overflow:hidden; }
+  .bar div { height:100%; background:#fff; width:0; transition:width .2s; }
+  header.over { background:var(--red); }
+  main { padding:12px; max-width:560px; margin:auto; }
+  form { background:var(--card); border-radius:14px; padding:12px; display:grid; grid-template-columns:1fr 1fr; gap:8px; box-shadow:0 1px 3px rgba(0,0,0,.08); }
+  form label { font-size:12px; color:var(--mut); display:flex; flex-direction:column; gap:3px; }
+  form .full { grid-column:1/-1; }
+  input { font:inherit; padding:10px; border:1px solid #d1d5db; border-radius:9px; width:100%; }
+  button { font:inherit; border:0; border-radius:10px; padding:11px; cursor:pointer; }
+  .primary { background:var(--g); color:#fff; font-weight:600; }
+  .ghost { background:#ecfdf3; color:var(--g); font-weight:600; }
+  form label.photo { flex-direction:row; justify-content:center; align-items:center; font-size:inherit; color:var(--g); font-weight:600; border-radius:10px; padding:11px; cursor:pointer; }
+  .hint { font-size:12px; color:var(--mut); min-height:1em; }
+  ul { list-style:none; padding:0; margin:14px 0; }
+  li { background:var(--card); border-radius:12px; padding:10px 12px; margin-bottom:8px; display:flex; align-items:center; gap:10px; box-shadow:0 1px 2px rgba(0,0,0,.06); }
+  li .n { flex:1; min-width:0; }
+  li .n b { display:block; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  li .n small { color:var(--mut); }
+  li .edit { background:none; padding:2px 0; color:inherit; font-size:inherit; }
+  li .q { display:flex; align-items:center; gap:4px; }
+  li .q button { width:32px; height:32px; padding:0; background:#f3f4f6; }
+  li .lt { font-weight:700; min-width:64px; text-align:right; font-variant-numeric:tabular-nums; }
+  li .del { background:none; color:var(--red); padding:4px 6px; }
+  .empty { text-align:center; color:var(--mut); padding:24px; }
+  .clear { width:100%; background:none; color:var(--red); }
+  .finish { width:100%; margin-bottom:4px; }
+  details#histBox { margin-top:18px; }
+  details#histBox > summary { font-weight:700; cursor:pointer; padding:8px 0; }
+  .trip { background:var(--card); border-radius:12px; margin-bottom:8px; padding:10px 12px; box-shadow:0 1px 2px rgba(0,0,0,.06); }
+  .trip summary { display:flex; justify-content:space-between; cursor:pointer; }
+  .trip ul { margin:8px 0; font-size:14px; color:var(--mut); }
+  .trip li { display:flex; justify-content:space-between; background:none; box-shadow:none; padding:2px 0; margin:0; }
+  .trip .row { display:flex; gap:8px; } .trip .row button { flex:1; padding:8px; }
+  dialog { border:0; border-radius:16px; padding:0; width:min(92vw,480px); }
+  dialog video { width:100%; display:block; background:#000; aspect-ratio:3/4; object-fit:cover; }
+  dialog .foot { padding:10px; display:flex; gap:8px; align-items:center; }
+  dialog .foot span { flex:1; font-size:13px; color:var(--mut); }
+</style>
+</head>
+<body>
+<header id="hdr">
+  <div class="brand"><img src="logo.svg" alt="">Panio</div>
+  <div class="total" id="total" aria-live="polite">0,00 €</div>
+  <div class="sub">
+    <span id="count">0 article</span> ·
+    <label>Budget <input id="budget" type="number" inputmode="decimal" min="0" step="0.01" placeholder="—"></label>
+    <span id="left"></span>
+  </div>
+  <div class="bar"><div id="barfill"></div></div>
+</header>
+
+<main>
+  <form id="f" autocomplete="off">
+    <label class="full">Article <input id="name" list="known" required placeholder="ex : Lait demi-écrémé"><datalist id="known"></datalist></label>
+    <label>Prix (€) <input id="price" type="number" inputmode="decimal" min="0" step="0.01" required placeholder="1,25"></label>
+    <label>Quantité <input id="qty" type="number" inputmode="decimal" min="0.01" step="any" value="1" required></label>
+    <button type="button" class="ghost" id="scanBtn">📷 Code-barres</button>
+    <label class="ghost photo">🏷️ Photo du prix<input type="file" id="photo" accept="image/*" capture="environment" hidden></label>
+    <button class="primary full">Ajouter</button>
+    <div class="hint full" id="hint"></div>
+  </form>
+
+  <ul id="list"></ul>
+  <button class="primary finish" id="finish" hidden>✅ Terminer les courses</button>
+  <button class="clear" id="clear" hidden>Vider la liste</button>
+  <details id="histBox" hidden><summary>🕘 Historique</summary><div id="hist"></div></details>
+</main>
+
+<dialog id="scan">
+  <video id="video" playsinline muted></video>
+  <div class="foot"><span id="scanMsg">Vise le code-barres…</span><button class="ghost" id="stop">Fermer</button></div>
+</dialog>
+
+<script type="module">
+const $ = id => document.getElementById(id);
+const eur = n => n.toLocaleString('fr-FR', { style: 'currency', currency: 'EUR' });
+const esc = s => s.replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+// Sum in cents to avoid 0.1+0.2 float drift.
+const totalOf = items => items.reduce((s, i) => s + Math.round(i.price * i.qty * 100), 0) / 100;
+console.assert(totalOf([{ price: 0.1, qty: 1 }, { price: 0.2, qty: 1 }]) === 0.3, 'totalOf cents');
+console.assert(totalOf([{ price: 2.99, qty: 3 }, { price: 1.5, qty: 0.5 }]) === 9.72, 'totalOf qty');
+
+let items = JSON.parse(localStorage.getItem('panio.items') || '[]');
+let history = JSON.parse(localStorage.getItem('panio.history') || '[]');
+// Dernier prix payé, par nom (minuscule) et par code-barres ("#code").
+let prices = JSON.parse(localStorage.getItem('panio.prices') || '{}');
+let scannedCode = null;
+$('budget').value = localStorage.getItem('panio.budget') || '';
+
+const key = n => n.trim().toLowerCase();
+function save() { localStorage.setItem('panio.items', JSON.stringify(items)); render(); }
+function remember(i) {
+  const v = { name: i.name, price: i.price, code: i.code };
+  prices[key(i.name)] = v; if (i.code) prices['#' + i.code] = v;
+  localStorage.setItem('panio.prices', JSON.stringify(prices));
+}
+function renderHistory() {
+  localStorage.setItem('panio.history', JSON.stringify(history));
+  $('histBox').hidden = !history.length;
+  $('hist').innerHTML = history.map((t, k) => `
+    <details class="trip"><summary><span>${new Date(t.date).toLocaleDateString('fr-FR', { weekday: 'short', day: 'numeric', month: 'short' })} · ${t.items.length} art.</span><b>${eur(t.total)}</b></summary>
+      <ul>${t.items.map(i => `<li><span>${esc(i.name)} × ${+i.qty.toFixed(2)}</span><span>${eur(Math.round(i.price * i.qty * 100) / 100)}</span></li>`).join('')}</ul>
+      <div class="row"><button class="ghost" data-reuse="${k}">Refaire cette liste</button><button class="clear" data-hdel="${k}">Supprimer</button></div>
+    </details>`).join('');
+  $('known').innerHTML = Object.entries(prices).filter(([k]) => k[0] !== '#').map(([, v]) => `<option value="${esc(v.name)}">`).join('');
+}
+
+function render() {
+  const t = totalOf(items), b = parseFloat($('budget').value);
+  $('total').textContent = eur(t);
+  const n = items.reduce((s, i) => s + i.qty, 0);
+  $('count').textContent = `${(+n.toFixed(2)).toLocaleString('fr-FR')} article${n > 1 ? 's' : ''}`;
+  $('left').textContent = b > 0 ? (t <= b ? `reste ${eur(b - t)}` : `⚠ dépassé de ${eur(t - b)}`) : '';
+  $('barfill').style.width = b > 0 ? Math.min(100, t / b * 100) + '%' : '0';
+  $('hdr').classList.toggle('over', b > 0 && t > b);
+  $('clear').hidden = $('finish').hidden = !items.length;
+  $('list').innerHTML = items.length ? items.map((i, k) => `
+    <li>
+      <div class="n"><b>${esc(i.name)}</b><small><button class="edit" data-edit="${k}" aria-label="Modifier le prix">${eur(i.price)} / u. ✎</button></small></div>
+      <div class="q"><button data-k="${k}" data-d="-1" aria-label="Moins">−</button><span>${(+i.qty.toFixed(2)).toLocaleString('fr-FR')}</span><button data-k="${k}" data-d="1" aria-label="Plus">+</button></div>
+      <div class="lt">${eur(Math.round(i.price * i.qty * 100) / 100)}</div>
+      <button class="del" data-del="${k}" aria-label="Supprimer">✕</button>
+    </li>`).join('') : '<div class="empty">Ton panier est vide.<br>Ajoute un article ou scanne un code-barres.</div>';
+}
+
+$('f').onsubmit = e => {
+  e.preventDefault();
+  const it = { name: $('name').value.trim(), price: parseFloat($('price').value), qty: parseFloat($('qty').value) };
+  if (scannedCode) it.code = scannedCode;
+  items.unshift(it); remember(it); scannedCode = null;
+  $('f').reset(); $('qty').value = 1; $('hint').textContent = '';
+  save(); renderHistory(); $('name').focus();
+};
+$('name').oninput = () => {
+  const k = prices[key($('name').value)];
+  if (k && !$('price').value) { $('price').value = k.price; $('hint').textContent = `Dernier prix payé : ${eur(k.price)}`; }
+};
+$('finish').onclick = () => {
+  if (!confirm(`Terminer les courses (${eur(totalOf(items))}) et les ranger dans l'historique ?`)) return;
+  history.unshift({ date: Date.now(), total: totalOf(items), items });
+  items = []; save(); renderHistory();
+};
+$('hist').onclick = e => {
+  const b = e.target.closest('button'); if (!b) return;
+  if (b.dataset.reuse) {
+    if (items.length && !confirm('Remplacer la liste en cours ?')) return;
+    // Prix repris = dernier prix connu (peut avoir changé depuis).
+    items = history[+b.dataset.reuse].items.map(i => ({ ...i, price: prices[key(i.name)]?.price ?? i.price }));
+    save(); scrollTo({ top: 0, behavior: 'smooth' });
+  } else if (confirm("Supprimer ces courses de l'historique ?")) { history.splice(+b.dataset.hdel, 1); renderHistory(); }
+};
+$('list').onclick = e => {
+  const b = e.target.closest('button'); if (!b) return;
+  if (b.dataset.edit) {
+    const i = items[+b.dataset.edit], v = parseFloat((prompt(`Nouveau prix pour « ${i.name} » (€)`, i.price) ?? '').replace(',', '.'));
+    if (!(v >= 0)) return;
+    i.price = v; remember(i);
+  } else if (b.dataset.del) items.splice(+b.dataset.del, 1);
+  else { const i = items[+b.dataset.k]; i.qty = Math.max(0, i.qty + +b.dataset.d); if (!i.qty) items.splice(+b.dataset.k, 1); }
+  save();
+};
+$('budget').oninput = () => { localStorage.setItem('panio.budget', $('budget').value); render(); };
+$('clear').onclick = () => { if (confirm('Vider toute la liste ?')) { items = []; save(); } };
+
+// --- Scan code-barres (EAN) -> Open Food Facts (nom) + Open Prices (dernier prix connu)
+let stream, timer;
+async function lookup(code) {
+  scannedCode = code;
+  const mine = prices['#' + code];
+  if (mine) { $('name').value = mine.name; $('price').value = mine.price; $('hint').textContent = `Déjà acheté : dernier prix payé ${eur(mine.price)}`; $('qty').focus(); return; }
+  $('hint').textContent = `Code ${code} : recherche…`;
+  const [p, pr] = await Promise.allSettled([
+    fetch(`https://world.openfoodfacts.org/api/v2/product/${code}.json?fields=product_name,brands,quantity`).then(r => r.json()),
+    fetch(`https://prices.openfoodfacts.org/api/v1/prices?product_code=${code}&order_by=-date&size=1`).then(r => r.json()),
+  ]);
+  const prod = p.value?.product, last = pr.value?.items?.[0];
+  $('name').value = prod ? [prod.product_name, prod.brands?.split(',')[0], prod.quantity].filter(Boolean).join(' – ') : `Article ${code}`;
+  if (last?.currency === 'EUR') $('price').value = last.price;
+  $('hint').textContent = last?.currency === 'EUR'
+    ? `Prix indicatif (relevé le ${new Date(last.date).toLocaleDateString('fr-FR')}) — vérifie l'étiquette en rayon.`
+    : prod ? 'Produit trouvé, entre le prix affiché en rayon.' : 'Produit inconnu, complète le nom et le prix.';
+  $(last ? 'qty' : 'price').focus();
+}
+function stopScan() { clearInterval(timer); stream?.getTracks().forEach(t => t.stop()); $('scan').close(); }
+$('stop').onclick = stopScan;
+$('scan').onclose = () => { clearInterval(timer); stream?.getTracks().forEach(t => t.stop()); };
+$('scanBtn').onclick = async () => {
+  try {
+    // Natif sur Chrome Android ; polyfill (ZXing/WASM) pour iPhone et desktop.
+    const BD = 'BarcodeDetector' in window ? window.BarcodeDetector
+      : (await import('https://cdn.jsdelivr.net/npm/barcode-detector@2/+esm')).BarcodeDetector;
+    const det = new BD({ formats: ['ean_13', 'ean_8', 'upc_a', 'upc_e', 'qr_code'] });
+    stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment' } });
+    $('video').srcObject = stream; await $('video').play();
+    $('scanMsg').textContent = 'Vise le code-barres…'; $('scan').showModal();
+    timer = setInterval(async () => {
+      const [c] = await det.detect($('video')).catch(() => []);
+      if (c) { stopScan(); navigator.vibrate?.(80); lookup(c.rawValue); }
+    }, 250);
+  } catch (err) {
+    $('hint').textContent = `Caméra indisponible (${err.name || err}). Il faut HTTPS ou localhost.`;
+  }
+};
+
+// --- Photo d'étiquette -> OCR (Tesseract.js, chargé seulement au 1er usage)
+// Prix "2,99" "2.99" "2€99" ; on ignore les prix au kg/litre et on garde le plus gros texte (= prix principal).
+const PRICE = /(\d{1,3})\s?[,.€]\s?(\d{2})(?!\d)/g;
+const UNIT = /\/\s?(kg|l|litre|100)|le\s?(kg|litre)|au\s?(kg|litre)/i;
+function bestPrice(lines) {
+  let best = null;
+  for (const l of lines) {
+    if (UNIT.test(l.text)) continue;
+    for (const m of l.text.matchAll(PRICE)) {
+      const h = l.bbox.y1 - l.bbox.y0, v = +`${m[1]}.${m[2]}`;
+      if (!best || h > best.h) best = { v, h };
+    }
+  }
+  return best?.v;
+}
+console.assert(bestPrice([{ text: '3,98 €/kg', bbox: { y0: 0, y1: 10 } }, { text: '1€99', bbox: { y0: 0, y1: 60 } }, { text: 'Lot 4,50', bbox: { y0: 0, y1: 20 } }]) === 1.99, 'bestPrice');
+
+let ocr;
+$('photo').onchange = async e => {
+  const file = e.target.files[0]; e.target.value = ''; if (!file) return;
+  $('hint').textContent = "Lecture de l'étiquette… (le 1er essai télécharge ~10 Mo)";
+  try {
+    ocr ??= import('https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.esm.min.js')
+      .then(T => (T.default ?? T).createWorker('fra'));
+    // Tesseract rate les très gros chiffres : on lit l'image à 3 tailles (petits textes / gros prix)
+    // et on ramène la hauteur des lignes à l'échelle d'origine pour comparer.
+    const img = await createImageBitmap(file), w = await ocr, lines = [];
+    for (const W of [1000, 400, 200]) {
+      const c = document.createElement('canvas'), k = Math.min(1, W / img.width);
+      c.width = img.width * k; c.height = img.height * k;
+      c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+      const { data } = await w.recognize(c);
+      lines.push(...data.lines.map(l => ({ text: l.text, bbox: { y0: l.bbox.y0 / k, y1: l.bbox.y1 / k } })));
+    }
+    const v = bestPrice(lines);
+    if (v == null) { $('hint').textContent = 'Prix non trouvé, cadre bien le prix et réessaie (ou tape-le).'; return; }
+    $('price').value = v;
+    $('hint').textContent = `Prix lu : ${eur(v)} — vérifie avant d'ajouter.`;
+    $($('name').value ? 'qty' : 'name').focus();
+  } catch (err) {
+    ocr = null;
+    $('hint').textContent = `Lecture impossible (${err.message || err}).`;
+  }
+};
+
+render(); renderHistory();
+if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js');
+</script>
+</body>
+</html>
