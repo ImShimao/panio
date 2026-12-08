@@ -12,6 +12,8 @@
 <style>
   :root { --g:#16a34a; --g2:#ecfdf3; --bg:#f4f6f5; --card:#fff; --txt:#1a1a1a; --mut:#6b7280; --line:#e5e7eb; --red:#dc2626; }
   * { box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
+  /* Pas d'effet élastique : la page ne bouge que si elle est plus haute que l'écran. */
+  html, body { overscroll-behavior:none; }
   body { margin:0; font-family:system-ui,-apple-system,"Segoe UI",sans-serif; background:var(--bg); color:var(--txt); }
   button { font:inherit; border:0; border-radius:12px; padding:12px; cursor:pointer; color:inherit; }
   button:active, label.btn:active { transform:scale(.97); }
@@ -28,7 +30,9 @@
   .tlabel { font-size:12px; opacity:.85; margin-top:8px; text-transform:uppercase; letter-spacing:.07em; }
   .total { font-size:44px; font-weight:800; line-height:1.1; font-variant-numeric:tabular-nums; }
   .sub { font-size:14px; opacity:.92; display:flex; align-items:center; gap:6px 10px; flex-wrap:wrap; margin-top:4px; }
-  .sub input { width:86px; padding:5px 8px; border:0; border-radius:8px; color:var(--txt); }
+  .sub input { width:96px; padding:5px 8px; border:0; border-radius:8px; color:var(--txt); -webkit-text-fill-color:var(--txt); background:#fff; font-weight:650; }
+  .sub input::placeholder { font-weight:400; color:#9ca3af; -webkit-text-fill-color:#9ca3af; }
+  .sub input:focus { outline:2px solid #fff; outline-offset:1px; }
   .bar { height:5px; background:rgba(255,255,255,.3); border-radius:3px; margin-top:8px; overflow:hidden; }
   .bar div { height:100%; background:#fff; width:0; transition:width .25s; }
   header.compact { padding-top:calc(8px + env(safe-area-inset-top)); padding-bottom:8px; }
@@ -36,7 +40,8 @@
   header.compact .tlabel { display:inline; margin:0 8px 0 0; }
   header.compact .total { display:inline; font-size:26px; }
 
-  main { padding:12px 12px calc(90px + env(safe-area-inset-bottom)); max-width:560px; margin:auto; }
+  main { padding:12px 12px calc(16px + env(safe-area-inset-bottom)); max-width:560px; margin:auto; }
+  body:has(#toast:not([hidden])) main { padding-bottom:calc(80px + env(safe-area-inset-bottom)); } /* le bandeau "Annuler" ne cache rien */
 
   /* Formulaire */
   form#f { background:var(--card); border-radius:16px; padding:12px; display:grid; grid-template-columns:1fr 1fr; gap:10px; box-shadow:0 1px 3px rgba(0,0,0,.07); }
@@ -70,6 +75,12 @@
   li .n > span { display:block; }
   li .n .nm { font-weight:650; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
   li .n .dt { color:var(--mut); font-size:13px; margin-top:2px; }
+  /* Panier : nom sur toute la largeur, détails + quantité + prix dessous. */
+  li.it { display:grid; grid-template-columns:1fr auto auto; grid-template-areas:"nm nm del" "dt q lt"; gap:2px 8px; padding:10px 6px 10px 12px; }
+  li.it .nm { grid-area:nm; padding:2px 0; white-space:normal; display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; line-height:1.3; font-weight:650; overflow:hidden; }
+  li.it .dt { grid-area:dt; padding:0; margin:0; align-self:center; line-height:1.5; color:var(--mut); font-size:13px; }
+  li.it .dt > span { display:inline; white-space:nowrap; }
+  li.it .q { grid-area:q; } li.it .lt { grid-area:lt; align-self:center; } li.it .del { grid-area:del; align-self:start; padding:2px 8px; }
   li .take { padding:10px 12px; white-space:nowrap; font-size:14px; }
   .badge { display:inline-block; background:#fef3c7; color:#92400e; border-radius:6px; padding:0 6px; font-size:12px; font-weight:650; }
   li .q { display:flex; align-items:center; gap:2px; white-space:nowrap; }
@@ -127,7 +138,7 @@
   <div class="total" id="total" aria-live="polite">0,00 €</div>
   <div class="sub">
     <span id="count">0 article</span>
-    <label>Budget <input id="budget" type="text" inputmode="decimal" placeholder="—" aria-label="Budget en euros"></label>
+    <label>Budget <input id="budget" type="text" inputmode="decimal" placeholder="en €" aria-label="Budget en euros"></label>
     <span id="left"></span>
   </div>
   <div class="bar"><div id="barfill"></div></div>
@@ -136,9 +147,9 @@
 <main>
   <form id="f" autocomplete="off" novalidate>
     <button type="button" class="ghost capture" id="scanBtn">📷 Scanner</button>
-    <label class="btn capture">📸 Photo étiquette<input type="file" id="photo" accept="image/*" capture="environment" hidden></label>
-    <label class="fl full">Article <input id="name" list="known" placeholder="ex : Pâtes" enterkeyhint="next"><datalist id="known"></datalist></label>
-    <label class="fl"><span id="priceLbl">Prix d'une pièce (€)</span><input id="price" type="text" inputmode="decimal" placeholder="1,25" enterkeyhint="done"></label>
+    <label class="btn capture">📸 Étiquette<input type="file" id="photo" accept="image/*" capture="environment" hidden></label>
+    <label class="fl full">Article <input id="art" name="search_article" autocomplete="off" autocorrect="off" list="known" placeholder="ex : Pâtes" enterkeyhint="next"><datalist id="known"></datalist></label>
+    <label class="fl"><span id="priceLbl">Prix d'une pièce (€)</span><input id="price" type="text" inputmode="decimal" placeholder="ex : 1,25" enterkeyhint="done"></label>
     <label class="fl">Quantité
       <span class="qtyrow"><input id="qty" type="text" inputmode="decimal" value="1" aria-label="Quantité">
         <select id="unit" aria-label="Unité"><option value="u">pièce(s)</option><option value="kg">kg (au poids)</option></select></span>
@@ -221,6 +232,20 @@ const key = n => n.trim().toLowerCase();
 // Champs texte + clavier décimal : la virgule française marche partout (type=number la refuse sur certains Android).
 const toNum = s => parseFloat(String(s ?? '').replace(/\s/g, '').replace(',', '.'));
 const setNum = (el, v) => { el.value = v == null || v === '' || isNaN(v) ? '' : String(+(+v).toFixed(3)).replace('.', ','); };
+// Champs de chiffres : seulement des chiffres et une virgule (le point devient virgule). Code-barres : chiffres seuls.
+const digitsOnly = (s, dec) => {
+  if (!dec) return s.replace(/\D/g, '');
+  const [a, ...r] = s.replace(/\./g, ',').replace(/[^\d,]/g, '').split(','); // une seule virgule : la première
+  return a + (r.length ? ',' + r.join('') : '');
+};
+// capture : nettoyé avant les autres écouteurs (budget, format…) qui lisent la valeur.
+document.addEventListener('input', e => {
+  const el = e.target, m = el.inputMode;
+  if (m !== 'decimal' && m !== 'numeric') return;
+  const v = digitsOnly(el.value, m === 'decimal');
+  if (v !== el.value) el.value = v;
+}, true);
+console.assert(digitsOnly('1a2.5,0', true) === '12,50' && digitsOnly('12,5', true) === '12,5' && digitsOnly('3x7 1', false) === '371', 'digitsOnly');
 console.assert(toNum('1,25') === 1.25 && toNum(' 2.5 ') === 2.5 && isNaN(toNum('')), 'toNum');
 
 const DEFAULT_PROMOS = Object.freeze(['pct:20', 'pct:30', 'pct:50', '2e:50', '2e:70', 'free:1', 'free:2', 'lot:3:5']);
@@ -316,7 +341,7 @@ function render() {
     if (i.price != null) return '';
     const e = lineTotal({ ...i, price: known(i) });
     return `<li class="todo">
-      <button class="n" data-edit="${k}"><span class="nm">${esc(i.name)}</span><span class="dt">${qtyText(i)}${i.size ? ` × ${showSize(i.size)}` : ''}${e ? ` · ≈ ${eur(e)}` : ''}</span></button>
+      <button class="n" data-edit="${k}"><span class="nm">${esc(i.name)}</span><span class="dt">${isWeight(i) ? '' : '×'}${qtyText(i)}${i.size ? ` · ${showSize(i.size)}` : ''}${e ? ` · ≈ ${eur(e)}` : ''}</span></button>
       <button class="ghost take" data-edit="${k}">Mettre le prix</button>
       <button class="del" data-del="${k}" aria-label="Retirer ${esc(i.name)}">✕</button>
     </li>`;
@@ -325,13 +350,16 @@ function render() {
   $('list').innerHTML = cart.length ? items.map((i, k) => {
     if (i.price == null) return '';
     const full = lineTotal({ ...i, promo: '' }), lt = lineTotal(i), pu = perUnit(i);
-    return `<li>
-      <button class="n" data-edit="${k}" aria-label="Modifier ${esc(i.name)}"><span class="nm">${esc(i.name)}</span><span class="dt">${eur(i.price)}${isWeight(i) ? '/kg' : ''}${i.size ? ` · ${showSize(i.size)}` : ''}${pu ? ` · ${pu}` : ''} ${i.promo ? `<span class="badge">${esc(promoLabel(i.promo))}</span>` : ''}</span></button>
+    // Morceaux insécables : "7,37 €/kg" ne se coupe jamais en deux lignes.
+    const dt = [eur(i.price) + (isWeight(i) ? '/kg' : ''), i.size && showSize(i.size), pu].filter(Boolean).map(s => `<span>${s}</span>`).join(' · ');
+    return `<li class="it">
+      <button class="n nm" data-edit="${k}" aria-label="Modifier ${esc(i.name)}">${esc(i.name)}</button>
+      <button class="n dt" data-edit="${k}" tabindex="-1">${dt}${i.promo ? ` <span class="badge">${esc(promoLabel(i.promo))}</span>` : ''}</button>
       <div class="q">${isWeight(i) ? `<span>${qtyText(i)}</span>` : `<button data-k="${k}" data-d="-1" aria-label="Un de moins">−</button><span>${num(i.qty)}</span><button data-k="${k}" data-d="1" aria-label="Un de plus">+</button>`}</div>
       <div class="lt">${full !== lt ? `<s>${eur(full)}</s>` : ''}${eur(lt)}</div>
       <button class="del" data-del="${k}" aria-label="Retirer ${esc(i.name)}">✕</button>
     </li>`;
-  }).join('') : (todo.length ? '' : '<div class="empty"><b>🛒</b>Ton panier est vide.<br>Scanne un article, prends l\'étiquette en photo,<br>ou prépare ta liste avec « À prendre ».</div>');
+  }).join('') : (todo.length ? '' : '<div class="empty"><b>🛒</b>Ton panier est vide.<br>Scanne un article, prends l\'étiquette en photo ou prépare ta liste avec « À prendre ».</div>');
 }
 
 function renderHistory() {
@@ -370,11 +398,13 @@ function resetForm() {
   $('f').classList.remove('editing'); $('addBtn').textContent = 'Ajouter'; $('cancelEdit').hidden = true;
 }
 function readForm(withPrice) {
-  const name = $('name').value.trim(), qty = toNum($('qty').value), price = toNum($('price').value);
-  if (!name) { $('hint').textContent = "Donne un nom à l'article."; $('name').focus(); return null; }
+  const name = $('art').value.trim(), qty = toNum($('qty').value), price = toNum($('price').value);
+  if (!name) { $('hint').textContent = "Donne un nom à l'article."; $('art').focus(); return null; }
   if (!(qty > 0)) { $('hint').textContent = 'Quantité invalide.'; $('qty').focus(); return null; }
   if (withPrice && !(price >= 0)) { $('hint').textContent = 'Entre le prix (ou utilise « À prendre »).'; $('price').focus(); return null; }
-  const it = { name, qty, unit: $('unit').value, promo: $('promo').value, price: withPrice ? Math.round(price * 100) / 100 : null };
+  // "500" au poids = 500 g, pas 500 kg (personne n'achète 20 kg de tomates).
+  const unit = $('unit').value, grams = unit === 'kg' && qty >= 20;
+  const it = { name, qty: grams ? qty / 1000 : qty, unit, promo: $('promo').value, price: withPrice ? Math.round(price * 100) / 100 : null };
   const sn = toNum($('sizeN').value);
   if (it.unit === 'u' && sn > 0) it.size = `${+sn} ${$('sizeU').value}`;
   const code = scannedCode ?? (editing != null ? items[editing].code : null);
@@ -387,22 +417,26 @@ function put(it) {
   else {
     // Un article de la liste "à prendre" du même nom est coché, pas ajouté en double.
     const k = it.price != null ? items.findIndex(x => x.price == null && key(x.name) === key(it.name)) : -1;
-    if (k >= 0) items[k] = it; else items.unshift(it);
+    // Le même article (même nom, prix, unité, format, promo) déjà dans le panier : quantité +, pas une 2e ligne.
+    const s = it.price == null ? -1 : items.findIndex(x => x.price === it.price && key(x.name) === key(it.name) && x.unit === it.unit && (x.size || '') === (it.size || '') && x.promo === it.promo);
+    if (k >= 0) items[k] = it;
+    else if (s >= 0) it = items[s] = { ...items[s], qty: +(items[s].qty + it.qty).toFixed(3) };
+    else items.unshift(it);
   }
   if (it.price != null) remember(it);
   resetForm(); $('hint').textContent = '';
   save(); renderHistory();
-  toast(wasEditing ? `Modifié : ${it.name}` : it.price == null ? `À prendre : ${it.name}` : `Ajouté : ${it.name} · ${eur(lineTotal(it))}`,
+  toast(wasEditing ? `Modifié : ${it.name}` : it.price == null ? `À prendre : ${it.name}` : `Ajouté : ${it.name}${it.qty !== 1 && !isWeight(it) ? ` ×${num(it.qty)}` : ''} · ${eur(lineTotal(it))}`,
     () => { items = before; save(); });
-  if (!wasEditing) $('name').focus();
+  if (!wasEditing) $('art').focus();
 }
 $('f').onsubmit = e => { e.preventDefault(); const it = readForm(true); if (it) put(it); };
 $('todoBtn').onclick = () => { const it = readForm(false); if (it) put(it); };
 $('cancelEdit').onclick = () => { resetForm(); $('hint').textContent = ''; };
 $('unit').onchange = syncUnit;
 $('promo').onchange = $('sizeU').onchange = $('sizeN').oninput = syncMore;
-$('name').oninput = () => {
-  const k = prices[key($('name').value)];
+$('art').oninput = () => {
+  const k = prices[key($('art').value)];
   if (k && !$('price').value && editing == null) {
     setNum($('price'), k.price); if (k.unit) { $('unit').value = k.unit; syncUnit(); } if (k.size) setSize(k.size);
     $('hint').textContent = `Dernier prix payé : ${eur(k.price)}`;
@@ -411,7 +445,7 @@ $('name').oninput = () => {
 function edit(k) {
   const i = items[k]; resetForm(); editing = k;
   const g = i.unit === 'g'; // ancien format en grammes -> kg
-  $('name').value = i.name; setNum($('qty'), g ? i.qty / 1000 : i.qty); $('unit').value = g ? 'kg' : i.unit || 'u';
+  $('art').value = i.name; setNum($('qty'), g ? i.qty / 1000 : i.qty); $('unit').value = g ? 'kg' : i.unit || 'u';
   $('promo').value = promos.includes(i.promo) ? i.promo : '';
   setSize(i.size); setNum($('price'), i.price ?? known(i)); syncUnit();
   $('f').classList.add('editing'); $('cancelEdit').hidden = false;
@@ -450,7 +484,13 @@ $('hist').onclick = e => {
   if (b.dataset.reuse) {
     if (items.length && !confirm('Remplacer la liste en cours ?')) return;
     // Recharge en "à prendre" : tu mets le prix du jour en rayon.
-    items = history[+b.dataset.reuse].items.map(({ name, qty, unit, code, size }) => ({ name, qty, unit, code, size, price: null }));
+    // Un même article pris deux fois (prix différents) redevient une seule ligne.
+    const byName = new Map();
+    for (const { name, qty, unit, code, size } of history[+b.dataset.reuse].items) {
+      const k = key(name) + '|' + unit, x = byName.get(k);
+      if (x) x.qty = +(x.qty + qty).toFixed(3); else byName.set(k, { name, qty, unit, code, size, price: null });
+    }
+    items = [...byName.values()];
     resetForm(); save(); scrollTo({ top: 0, behavior: 'smooth' });
   } else {
     const k = +b.dataset.hdel, [t] = history.splice(k, 1); renderHistory();
@@ -461,7 +501,10 @@ $('hist').onclick = e => {
 // Bandeau compact quand on fait défiler (seuils écartés pour éviter le clignotement).
 addEventListener('scroll', () => {
   const h = $('hdr'), y = scrollY;
-  if (y > 90 && !h.classList.contains('compact')) h.classList.add('compact');
+  // Pas pendant la saisie du budget : le clavier fait défiler et le champ disparaissait sous les doigts.
+  // Page juste un peu plus haute que l'écran : pas de bandeau réduit (sinon il clignote en boucle).
+  if (y > 90 && !h.classList.contains('compact') && document.activeElement !== $('budget')
+      && document.documentElement.scrollHeight - innerHeight > 250) h.classList.add('compact');
   else if (y < 10 && h.classList.contains('compact')) h.classList.remove('compact');
 }, { passive: true });
 
@@ -493,22 +536,26 @@ console.assert(productName({ product_name_fr: 'frezzh peppermint' }) === 'Frezzh
 console.assert(productName({ product_name: 'Nutella', brands: 'Ferrero,Nutella', generic_name_fr: 'Pâte à tartiner aux noisettes et au cacao' }) === 'Nutella – Ferrero', 'desc trop longue');
 console.assert(productName({ product_name: 'Hollywood', brands: 'Hollywood', categories: 'Confiseries, Chewing-gums', categories_lc: 'fr' }) === 'Hollywood · Chewing-gums', 'catégorie');
 
+// Dernier message du scan. Le prix arrive après coup : il ne remplace le message affiché que si
+// personne d'autre (la lecture d'étiquette, une erreur…) n'a écrit entre-temps.
+let lookupMsg = '';
+function note(msg) { if ($('hint').textContent === lookupMsg) $('hint').textContent = msg; lookupMsg = msg; }
 // Retourne 'mine' (ton nom retenu), 'db' (nom d'une base) ou false. Le prix indicatif arrive ensuite, sans bloquer.
 async function lookup(code) {
   const run = ++lookupId;
   // Nouveau produit : on repart d'un formulaire vide (sinon le nom/prix du scan précédent restait).
   // Sauf en modification d'un article : on garde ce qui est en cours.
   if (editing == null) {
-    $('name').value = $('price').value = ''; $('qty').value = '1'; $('unit').value = 'u'; $('promo').value = '';
+    $('art').value = $('price').value = ''; $('qty').value = '1'; $('unit').value = 'u'; $('promo').value = '';
     setSize(''); syncUnit();
   }
   scannedCode = code;
   const mine = prices['#' + code];
   if (mine) {
-    $('name').value = mine.name; setNum($('price'), mine.price); if (mine.unit) $('unit').value = mine.unit; syncUnit(); setSize(mine.size);
-    $('hint').textContent = `Déjà acheté : dernier prix payé ${eur(mine.price)}`; $('qty').focus(); return 'mine';
+    $('art').value = mine.name; setNum($('price'), mine.price); if (mine.unit) $('unit').value = mine.unit; syncUnit(); setSize(mine.size);
+    $('hint').textContent = lookupMsg = `Déjà acheté : dernier prix payé ${eur(mine.price)}`; $('qty').focus(); return 'mine';
   }
-  $('hint').textContent = `Code ${code} : recherche…`;
+  $('hint').textContent = lookupMsg = `Code ${code} : recherche…`;
   // Alimentaire, hygiène/beauté, autres produits, animaux : quatre bases sœurs, interrogées en même temps.
   const F = 'product_name,product_name_fr,product_name_en,generic_name_fr,brands,quantity,categories,categories_lc';
   const dbs = ['world.openfoodfacts.org', 'world.openbeautyfacts.org', 'world.openproductsfacts.org', 'world.openpetfoodfacts.org']
@@ -519,21 +566,21 @@ async function lookup(code) {
   if (run !== lookupId) return false; // l'article a été ajouté ou un autre scan a suivi : on n'écrase rien
   const prods = ps.map(p => p.value?.status === 1 ? p.value.product : null).filter(Boolean);
   const named = prods.map(productName), i = named.findIndex(Boolean), nm = named[i] || '', prod = prods[i] || prods[0];
-  if (nm) $('name').value = nm;
+  if (nm) $('art').value = nm;
   if (prod?.quantity) { $('unit').value = 'u'; syncUnit(); setSize(prod.quantity); }
   const offline = ps.every(p => p.status === 'rejected');
-  $('hint').textContent = nm ? `${nm} · recherche d'un prix…`
-    : offline ? 'Pas de réseau : entre le nom et le prix.' : `Produit inconnu des bases (code ${code}) : 📸 l'étiquette ou donne-lui un nom, il sera retenu. Recherche d'un prix…`;
-  if (nm || $('name').value) $('price').focus(); else $('name').focus();
+  note(nm ? `${nm} · recherche d'un prix…`
+    : offline ? 'Pas de réseau : entre le nom et le prix.' : `Produit inconnu (code ${code}) : donne-lui un nom, il sera retenu. Recherche d'un prix…`);
+  if (nm || $('art').value) $('price').focus(); else $('art').focus();
   priceP.then(j => {
     if (run !== lookupId) return;
     const last = j?.items?.find(p => p.currency === 'EUR');
-    if (last && !$('price').value) { // ne remplace pas un prix déjà tapé
+    const when = last && new Date(last.date).toLocaleDateString('fr-FR');
+    if (last && !$('price').value) { // ne remplace pas un prix déjà tapé (ou lu sur l'étiquette)
       setNum($('price'), last.price);
-      $('hint').textContent = `Prix indicatif ${eur(last.price)} (relevé le ${new Date(last.date).toLocaleDateString('fr-FR')}) — vérifie l'étiquette en rayon.`;
-    } else if (!last && /recherche d'un prix…$/i.test($('hint').textContent)) {
-      $('hint').textContent = (nm ? `${nm} : ` : '') + (j ? 'aucun prix connu pour ce produit' : 'base des prix injoignable') + " — entre le prix du rayon ou 📸 l'étiquette.";
-    }
+      note(`Prix indicatif ${eur(last.price)} (relevé le ${when}) — vérifie l'étiquette en rayon.`);
+    } else note(last ? `Prix relevé ailleurs : ${eur(last.price)} le ${when}.`
+      : (nm ? `${nm} : ` : '') + (j ? 'pas de prix connu' : 'base des prix injoignable') + " — tape le prix du rayon ou 📸 l'étiquette.");
   });
   return nm ? 'db' : false;
 }
@@ -663,7 +710,6 @@ $('photo').onchange = async e => {
     const img = await createImageBitmap(file);
     code = await detectOnce(img);
     if (code) named = await lookup(code.rawValue);
-    const found = $('hint').textContent;
     $('hint').textContent = "Lecture de l'étiquette…";
     ocr ??= import('https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.esm.min.js')
       .then(T => (T.default ?? T).createWorker('fra'));
@@ -680,22 +726,22 @@ $('photo').onchange = async e => {
     const v = bestPrice(lines), label = bestName(lines);
     // Le nom de l'étiquette remplace un nom inconnu ("Article 871…"), un champ vide, ou un nom de base plus vague
     // qu'il prolonge ("Frezzh Peppermint" -> "Chewing-Gum Frezzh Menthe"). Jamais un nom que tu as donné.
-    const cur = $('name').value, first = key(cur.split(/[\s–·-]+/)[0] || '');
+    const cur = $('art').value, first = key(cur.split(/[\s–·-]+/)[0] || '');
     const useLabel = label && named !== 'mine' && (!cur || /^Article \d+$/.test(cur)
       || (named === 'db' && first.length >= 3 && key(label).includes(first) && label.length > cur.length));
-    if (useLabel) $('name').value = label;
+    if (useLabel) $('art').value = label;
     if (v == null) {
       $('hint').textContent = useLabel ? `Nom lu sur l'étiquette : « ${label} ». Prix non trouvé, tape-le.`
-        : code ? found : 'Rien trouvé : cadre bien le prix ou le code-barres et réessaie (ou tape-le).';
+        : code ? lookupMsg : 'Rien trouvé : cadre bien le prix ou le code-barres et réessaie (ou tape-le).';
       if (useLabel) $('price').focus();
       return;
     }
     setNum($('price'), v);
     $('hint').textContent = `Prix lu sur l'étiquette : ${eur(v)}${useLabel ? ` · nom : « ${label} »` : ''} — vérifie avant d'ajouter.`;
-    $($('name').value ? 'qty' : 'name').focus();
+    $($('art').value ? 'qty' : 'art').focus();
   } catch (err) {
     ocr = null;
-    if (!code) $('hint').textContent = `Lecture impossible (${err.message || err}).`;
+    $('hint').textContent = code ? lookupMsg : `Lecture impossible (${err.message || err}). Tape le prix.`;
   }
 };
 
